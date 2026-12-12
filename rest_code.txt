@@ -1,0 +1,542 @@
+﻿<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Category;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class AdminCategoryController extends Controller
+{
+    public function index()
+    {
+        $categories = Category::latest()->get();
+        return view('admin.categories.index', compact('categories'));
+    }
+
+    public function create()
+    {
+        return view('admin.categories.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate(['name' => 'required|string|max:255']);
+        
+        Category::create([
+            'name' => $request->name,
+            'slug' => Str::slug($request->name) . '-' . time(),
+        ]);
+
+        return redirect()->route('admin.categories.index')->with('success', 'طھظ… ط¥ط¶ط§ظپط© ط§ظ„طھطµظ†ظٹظپ ط¨ظ†ط¬ط§ط­!');
+    }
+
+    public function edit(Category $category)
+    {
+        return view('admin.categories.edit', compact('category'));
+    }
+
+    public function update(Request $request, Category $category)
+    {
+        $request->validate(['name' => 'required|string|max:255']);
+        
+        $category->update([
+            'name' => $request->name,
+            'slug' => Str::slug($request->name) . '-' . time(),
+        ]);
+
+        return redirect()->route('admin.categories.index')->with('success', 'طھظ… طھط­ط¯ظٹط« ط§ظ„طھطµظ†ظٹظپ ط¨ظ†ط¬ط§ط­!');
+    }
+
+    public function destroy(Category $category)
+    {
+        // ظ…ظ†ط¹ ط§ظ„ط­ط°ظپ ط¥ط°ط§ ظƒط§ظ† ط§ظ„طھطµظ†ظٹظپ ظ…ط±طھط¨ط·ط§ظ‹ ط¨ظ…ظ†طھط¬ط§طھ (ط¨ظ…ط§ ظپظٹظ‡ط§ ط§ظ„ظ…ط­ط°ظˆظپط© ظ†ط§ط¹ظ…ط§ظ‹) ظ„طھظپط§ط¯ظٹ ط®ط·ط£ ط§ظ„ظ…ظپطھط§ط­ ط§ظ„ط£ط¬ظ†ط¨ظٹ
+        if ($category->products()->withTrashed()->exists()) {
+            return redirect()->route('admin.categories.index')
+                ->with('error', 'ظ„ط§ ظٹظ…ظƒظ† ط­ط°ظپ ظ‡ط°ط§ ط§ظ„طھطµظ†ظٹظپ ظ„ط£ظ†ظ‡ ظٹط­طھظˆظٹ ط¹ظ„ظ‰ ظ…ظ†طھط¬ط§طھ. ط§ظ†ظ‚ظ„ ط§ظ„ظ…ظ†طھط¬ط§طھ ط¥ظ„ظ‰ طھطµظ†ظٹظپ ط¢ط®ط± ط£ظˆظ„ط§ظ‹.');
+        }
+
+        $category->delete();
+        return redirect()->route('admin.categories.index')->with('success', 'طھظ… ط­ط°ظپ ط§ظ„طھطµظ†ظٹظپ ط¨ظ†ط¬ط§ط­!');
+    }
+}
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Coupon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class AdminCouponController extends Controller
+{
+    public function index()
+    {
+        $coupons = Coupon::latest()->get();
+        return view('admin.coupons.index', compact('coupons'));
+    }
+
+    public function create()
+    {
+        return view('admin.coupons.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->merge(['code' => strtoupper(trim((string) $request->code))]);
+
+        $request->validate([
+            'code' => 'required|string|unique:coupons,code|max:50',
+            'discount_type' => 'required|in:percent,fixed',
+            // ط§ظ„ظ†ط³ط¨ط© ط§ظ„ظ…ط¦ظˆظٹط© ظ„ط§ طھطھط¬ط§ظˆط² 100%
+            'value' => ['required', 'numeric', 'min:1', $request->discount_type === 'percent' ? 'max:100' : 'max:1000000'],
+            'min_order' => 'nullable|numeric|min:0',
+            'expires_at' => 'nullable|date',
+            'usage_limit' => 'nullable|integer|min:1',
+        ]);
+
+        Coupon::create([
+            'code' => $request->code,
+            'discount_type' => $request->discount_type,
+            'value' => $request->value,
+            'min_order' => $request->min_order ?? 0,
+            'expires_at' => $request->expires_at,
+            'usage_limit' => $request->usage_limit,
+        ]);
+
+        return redirect()->route('admin.coupons.index')->with('success', 'طھظ… ط¥ط¶ط§ظپط© ط§ظ„ظƒظˆط¨ظˆظ† ط¨ظ†ط¬ط§ط­!');
+    }
+
+    public function destroy(Coupon $coupon)
+    {
+        $coupon->delete();
+        return redirect()->route('admin.coupons.index')->with('success', 'طھظ… ط­ط°ظپ ط§ظ„ظƒظˆط¨ظˆظ† ط¨ظ†ط¬ط§ط­!');
+    }
+}
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Http\Request;
+
+class AdminDashboardController extends Controller
+{
+    public function index()
+    {
+        // ط¥ط­طµط§ط¦ظٹط§طھ ط§ظ„ظ…طھط¬ط±
+        $totalSales = Order::where('status', '!=', 'cancelled')->sum('total');
+        $totalOrders = Order::count();
+        $totalProducts = Product::count();
+        $totalCustomers = User::where('role', 'customer')->count();
+
+        // ط¢ط®ط± 5 ط·ظ„ط¨ط§طھ
+        $recentOrders = Order::with('user')->latest()->take(5)->get();
+
+        return view('admin.dashboard', compact('totalSales', 'totalOrders', 'totalProducts', 'totalCustomers', 'recentOrders'));
+    }
+}
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class CustomerOrderController extends Controller
+{
+    // ط¹ط±ط¶ ظ‚ط§ط¦ظ…ط© ط·ظ„ط¨ط§طھ ط§ظ„ط¹ظ…ظٹظ„
+    public function index()
+    {
+        $orders = Order::where('user_id', Auth::id())->latest()->get();
+        return view('customer.orders.index', compact('orders'));
+    }
+
+    // ط¹ط±ط¶ طھظپط§طµظٹظ„ ط·ظ„ط¨ ظ…ط¹ظٹظ†
+    public function show($id)
+    {
+        // طھط£ظƒط¯ ط£ظ† ط§ظ„ط·ظ„ط¨ ظٹط®طµ ظ‡ط°ط§ ط§ظ„ط¹ظ…ظٹظ„ ظˆظ„ظٹط³ ط¹ظ…ظٹظ„ط§ظ‹ ط¢ط®ط±
+        $order = Order::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
+        $order->load('items.product');
+        
+        return view('customer.orders.show', compact('order'));
+    }
+}
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Wishlist;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
+class WishlistController extends Controller
+{
+    // ط¹ط±ط¶ طµظپط­ط© ط§ظ„ظ…ظپط¶ظ„ط©
+    public function index()
+    {
+        $wishlists = Wishlist::with('product')->where('user_id', Auth::id())->latest()->get();
+        return view('wishlist.index', compact('wishlists'));
+    }
+
+    // ط¥ط¶ط§ظپط© ط£ظˆ ط¥ط²ط§ظ„ط© ظ…ظ†طھط¬ ظ…ظ† ط§ظ„ظ…ظپط¶ظ„ط© (Toggle)
+    public function toggle(Product $product)
+    {
+        $userId = Auth::id();
+        
+        $wishlist = Wishlist::where('user_id', $userId)->where('product_id', $product->id)->first();
+
+        if ($wishlist) {
+            // ط¥ط°ط§ ظƒط§ظ† ظ…ظˆط¬ظˆط¯ط§ظ‹طŒ ط§ط­ط°ظپظ‡
+            $wishlist->delete();
+            return redirect()->back()->with('success', 'طھظ… ط¥ط²ط§ظ„ط© ط§ظ„ظ…ظ†طھط¬ ظ…ظ† ط§ظ„ظ…ظپط¶ظ„ط©.');
+        } else {
+            // ط¥ط°ط§ ظ„ظ… ظٹظƒظ† ظ…ظˆط¬ظˆط¯ط§ظ‹طŒ ط£ط¶ظپظ‡
+            Wishlist::create([
+                'user_id' => $userId,
+                'product_id' => $product->id
+            ]);
+            return redirect()->back()->with('success', 'طھظ… ط¥ط¶ط§ظپط© ط§ظ„ظ…ظ†طھط¬ ط¥ظ„ظ‰ ط§ظ„ظ…ظپط¶ظ„ط©!');
+        }
+    }
+}
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\View\View;
+
+class ProfileController extends Controller
+{
+    /**
+     * Display the user's profile form.
+     */
+    public function edit(Request $request): View
+    {
+        return view('profile.edit', [
+            'user' => $request->user(),
+        ]);
+    }
+
+    /**
+     * Update the user's profile information.
+     */
+    public function update(ProfileUpdateRequest $request): RedirectResponse
+    {
+        $request->user()->fill($request->validated());
+
+        if ($request->user()->isDirty('email')) {
+            $request->user()->email_verified_at = null;
+        }
+
+        $request->user()->save();
+
+        return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    /**
+     * Delete the user's account.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        $request->validateWithBag('userDeletion', [
+            'password' => ['required', 'current_password'],
+        ]);
+
+        $user = $request->user();
+
+        // ظ„ط§ ظٹط¬ظˆط² ط­ط°ظپ ط¢ط®ط± ط­ط³ط§ط¨ ظ…ط´ط±ظپ (ظٹظڈظ‚ظپظ„ ط§ظ„ظ…طھط¬ط± ط¨ظ„ط§ ط¥ط¯ط§ط±ط©)
+        if ($user->role === 'admin' && User::where('role', 'admin')->where('id', '!=', $user->id)->doesntExist()) {
+            return back()->withErrors(['password' => 'ظ„ط§ ظٹظ…ظƒظ† ط­ط°ظپ ط­ط³ط§ط¨ ط§ظ„ظ…ط´ط±ظپ ط§ظ„ظˆط­ظٹط¯.'], 'userDeletion');
+        }
+
+        Auth::logout();
+
+        // ط§ظ„ط·ظ„ط¨ط§طھ ظ…ط±طھط¨ط·ط© ط¨ط§ظ„ظ…ط³طھط®ط¯ظ… ط¨ظ…ظپطھط§ط­ ط£ط¬ظ†ط¨ظٹ: ظ†ظپطµظ„ظ‡ط§ ط¹ظ†ظ‡ (طھط¨ظ‚ظ‰ ظ„ظ„ط³ط¬ظ„ط§طھ) ط«ظ… ظ†ط­ط°ظپ ط§ظ„ط­ط³ط§ط¨
+        DB::transaction(function () use ($user) {
+            Order::where('user_id', $user->id)->update(['user_id' => null]);
+            $user->delete();
+        });
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return Redirect::to('/');
+    }
+}
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
+
+class IsAdmin
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        // ط§ظ„طھط­ظ‚ظ‚: ظ‡ظ„ ط§ظ„ظ…ط³طھط®ط¯ظ… ظ…ط³ط¬ظ„ ط¯ط®ظˆظ„طں ظˆظ‡ظ„ طµظ„ط§ط­ظٹطھظ‡ adminطں
+        if (Auth::check() && Auth::user()->role === 'admin') {
+            return $next($request);
+        }
+
+        // ط¥ط°ط§ ظ„ظ… ظٹظƒظ† ظ…ط´ط±ظپط§ظ‹طŒ ط§ط¸ظ‡ط± ظ„ظ‡ ط®ط·ط£ 403 (ظ…ظ…ظ†ظˆط¹ ط§ظ„ط¯ط®ظˆظ„)
+        abort(403, 'ط¹ط°ط±ط§ظ‹طŒ ظ‡ط°ط§ ط§ظ„ظ‚ط³ظ… ظ…ط®طµطµ ظ„ط¥ط¯ط§ط±ط© ط§ظ„ظ…طھط¬ط± ظپظ‚ط·.');
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Category extends Model
+{
+    use HasFactory;
+
+    protected $fillable = ['name', 'slug', 'parent_id'];
+
+    // ط¹ظ„ط§ظ‚ط© ط§ظ„طھطµظ†ظٹظپ ط¨ط§ظ„ظ…ظ†طھط¬ط§طھ
+    public function products()
+    {
+        return $this->hasMany(Product::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Coupon extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'code', 'discount_type', 'value', 'min_order', 'expires_at', 'usage_limit'
+    ];
+
+    protected $casts = [
+        'expires_at' => 'datetime',
+    ];
+
+    // ظ…ظ†طھظ‡ظٹ ط§ظ„طµظ„ط§ط­ظٹط©طں (طھط§ط±ظٹط® ط§ظ„ط§ظ†طھظ‡ط§ط، ط´ط§ظ…ظ„ ظ„ظ„ظٹظˆظ… ط§ظ„ظ…ط­ط¯ط¯ ظƒط§ظ…ظ„ط§ظ‹)
+    public function isExpired(): bool
+    {
+        return $this->expires_at && $this->expires_at->copy()->endOfDay()->isPast();
+    }
+
+    // ظ‡ظ„ ظˆطµظ„ ط§ظ„ظƒظˆط¨ظˆظ† ط¥ظ„ظ‰ ط§ظ„ط­ط¯ ط§ظ„ط£ظ‚طµظ‰ ظ„ط¹ط¯ط¯ ظ…ط±ط§طھ ط§ظ„ط§ط³طھط®ط¯ط§ظ…طں
+    public function isExhausted(): bool
+    {
+        return $this->usage_limit && ($this->used_count ?? 0) >= $this->usage_limit;
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Order extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'order_number',
+        'total',
+        'status',
+        'shipping_address',
+        'payment_method',
+        'coupon_code',
+    ];
+
+    protected $casts = [
+        'shipping_address' => 'array',
+    ];
+
+    // ط¹ظ„ط§ظ‚ط© ط§ظ„ط·ظ„ط¨ ط¨ط§ظ„ط¹ظ…ظٹظ„
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    // ط¹ظ„ط§ظ‚ط© ط§ظ„ط·ظ„ط¨ ط¨ط§ظ„ظ…ظ†طھط¬ط§طھ
+    public function items()
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class OrderItem extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'order_id',
+        'product_id',
+        'quantity',
+        'price',
+    ];
+
+    // withTrashed: ظ„ظƒظٹ ظٹط¨ظ‚ظ‰ ط§ط³ظ… ظˆطµظˆط±ط© ط§ظ„ظ…ظ†طھط¬ ط¸ط§ظ‡ط±ظٹظ† ظپظٹ ط§ظ„ط·ظ„ط¨ط§طھ ط§ظ„ظ‚ط¯ظٹظ…ط© ط­طھظ‰ ظ„ظˆ ط­ظڈط°ظپ ط§ظ„ظ…ظ†طھط¬
+    public function product()
+    {
+        return $this->belongsTo(Product::class)->withTrashed();
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Product extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'name', 'slug', 'description', 'price', 'sale_price',
+        'stock', 'category_id', 'images', 'attributes', 'rating', 'is_featured'
+    ];
+
+    // طھط­ظˆظٹظ„ ط­ظ‚ظ„ ط§ظ„طµظˆط± ظ…ظ† JSON ط¥ظ„ظ‰ ظ…طµظپظˆظپط© طھظ„ظ‚ط§ط¦ظٹط§ظ‹
+    protected $casts = [
+        'images' => 'array',
+    ];
+
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function wishlists()
+    {
+        return $this->hasMany(Wishlist::class);
+    }
+
+    public function orderItems()
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    // ط±ط§ط¨ط· ط£ظˆظ„ طµظˆط±ط© ظ„ظ„ظ…ظ†طھط¬ (ط£ظˆ null ط¥ط°ط§ ظ„ط§ طھظˆط¬ط¯ طµظˆط±)
+    public function getImageUrlAttribute(): ?string
+    {
+        $first = is_array($this->images) ? ($this->images[0] ?? null) : null;
+
+        return $first ? asset('storage/' . $first) : null;
+    }
+
+    // ظ‡ظ„ ظٹظˆط¬ط¯ ط®طµظ… ط­ظ‚ظٹظ‚ظٹطں (ط³ط¹ط± ط§ظ„ط®طµظ… ظ…ظˆط¬ظˆط¯ ظˆط£ظ‚ظ„ ظ…ظ† ط§ظ„ط³ط¹ط± ط§ظ„ط£ط³ط§ط³ظٹ)
+    public function getOnSaleAttribute(): bool
+    {
+        return $this->sale_price !== null
+            && $this->price > 0
+            && (float) $this->sale_price < (float) $this->price;
+    }
+
+    public function getDiscountPercentAttribute(): int
+    {
+        return $this->on_sale
+            ? (int) round((($this->price - $this->sale_price) / $this->price) * 100)
+            : 0;
+    }
+
+    // ط§ظ„ط³ط¹ط± ط§ظ„ظپط¹ظ„ظٹ (ط³ط¹ط± ط§ظ„ط®طµظ… ط¥ظ† ظˆط¬ط¯)
+    public function getFinalPriceAttribute()
+    {
+        return $this->on_sale ? $this->sale_price : $this->price;
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    use HasFactory, Notifiable;
+
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+    ];
+    public function wishlist()
+    {
+        return $this->hasMany(Wishlist::class);
+    }
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    // ط¹ظ„ط§ظ‚ط© ط§ظ„ظ…ط³طھط®ط¯ظ… ط¨ط·ظ„ط¨ط§طھظ‡
+    public function orders()
+    {
+        return $this->hasMany(Order::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Wishlist extends Model
+{
+    use HasFactory;
+
+    protected $fillable = ['user_id', 'product_id'];
+
+    // ط¹ظ„ط§ظ‚ط© ط§ظ„ظ…ظپط¶ظ„ط© ط¨ط§ظ„ظ…ظ†طھط¬
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    // ط¹ظ„ط§ظ‚ط© ط§ظ„ظ…ظپط¶ظ„ط© ط¨ط§ظ„ظ…ط³طھط®ط¯ظ…
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}
