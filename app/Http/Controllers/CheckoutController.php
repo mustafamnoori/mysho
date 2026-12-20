@@ -65,14 +65,15 @@ class CheckoutController extends Controller
         }
 
         $shippingCost = (float) $zone->cost;
-        $grandTotal = round($summary['total'] + $shippingCost, 2);
 
         try {
-            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $grandTotal) {
+            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost) {
                 $products = Product::whereIn('id', array_keys($summary['cart']))
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
+
+                $freshSubtotal = 0.0;
 
                 foreach ($summary['cart'] as $id => $details) {
                     $product = $products->get($id);
@@ -80,7 +81,14 @@ class CheckoutController extends Controller
                     if (! $product || $product->stock < $details['quantity']) {
                         throw new RuntimeException("الكمية المطلوبة من «{$details['name']}» لم تعد متوفرة.");
                     }
+
+                    $details['price'] = (float) $product->final_price;
+                    $summary['cart'][$id] = $details;
+                    $freshSubtotal += $details['price'] * $details['quantity'];
                 }
+
+                $freshSubtotal = round($freshSubtotal, 2);
+                $freshDiscount = 0.0;
 
                 if ($summary['couponCode']) {
                     $coupon = Coupon::where('code', $summary['couponCode'])->lockForUpdate()->first();
@@ -89,8 +97,22 @@ class CheckoutController extends Controller
                         throw new RuntimeException('عذراً، كود الخصم لم يعد صالحاً للاستخدام.');
                     }
 
+                    if ($coupon->isExpired()) {
+                        throw new RuntimeException('عذراً، كود الخصم منتهي الصلاحية.');
+                    }
+
+                    if ($freshSubtotal < (float) $coupon->min_order) {
+                        throw new RuntimeException('عذراً، لم يعد المجموع مؤهلاً للكوبون المستخدم.');
+                    }
+
+                    $freshDiscount = $coupon->discount_type === 'percent'
+                        ? round(($freshSubtotal * (float) $coupon->value) / 100, 2)
+                        : (float) $coupon->value;
+                    $freshDiscount = min($freshDiscount, $freshSubtotal);
                     $coupon->increment('used_count');
                 }
+
+                $grandTotal = round(max(0, $freshSubtotal - $freshDiscount) + $shippingCost, 2);
 
                 $order = Order::create([
                     'user_id'          => Auth::id(),

@@ -9,49 +9,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
     
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Cairo', 'sans-serif'] },
-                    colors: {
-                        sheinPink: '#ff3351',
-                        sheinDark: '#222222',
-                        sheinLight: '#f6f6f6',
-                    }
-                }
-            }
-        }
-    </script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     
-    <script>
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark')
-        } else {
-            document.documentElement.classList.remove('dark')
-        }
-    </script>
-
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body x-data="{ 
-        sidebarOpen: false, 
-        authModalOpen: {{ $errors->any() ? 'true' : 'false' }}, 
-        activeAuthTab: '{{ old('name') ? 'register' : 'login' }}'
-      }" 
-      class="bg-white dark:bg-sheinDark font-sans text-gray-800 dark:text-gray-200 flex flex-col min-h-screen transition-colors duration-300">
+<body data-checkout-base-total="{{ isset($finalTotal) ? (float) $finalTotal : 0 }}" class="modern-store-main bg-white dark:bg-sheinDark font-sans text-gray-800 dark:text-gray-200 flex flex-col min-h-screen transition-colors duration-300">
 
-    <nav class="bg-white dark:bg-sheinDark shadow-sm sticky top-0 z-50 border-b border-gray-100 dark:border-gray-800">
-        <div class="container mx-auto px-4 py-3 flex justify-between items-center gap-4">
+    <nav class="modern-store-nav sticky top-0 z-50 border-b shadow-[0_2px_20px_rgba(15,23,42,0.04)]">
+        <div class="container mx-auto px-3 py-2.5 sm:px-4 flex justify-between items-center gap-2 sm:gap-4">
             
-            <button @click="sidebarOpen = true" class="w-10 h-10 flex items-center justify-center hover:text-sheinPink transition">
+            <button type="button" data-store-sidebar-open class="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center hover:text-sheinPink transition" aria-label="فتح الأقسام" aria-expanded="false">
                 <i class="fa-solid fa-bars text-xl"></i>
             </button>
 
-            <a href="{{ route('products.index') }}" class="text-2xl font-extrabold tracking-widest text-black dark:text-white">
+            <a href="{{ route('products.index') }}" class="text-xl sm:text-2xl font-extrabold tracking-widest text-black dark:text-white">
                 متجري
             </a>
 
@@ -64,17 +34,17 @@
                 <i class="fa-solid fa-magnifying-glass absolute right-4 top-2.5 text-gray-400"></i>
             </form>
 
-            <div class="flex items-center gap-3 md:gap-4">
-                <button onclick="toggleTheme()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+            <div class="flex items-center gap-1.5 sm:gap-3 md:gap-4">
+                <button type="button" data-theme-toggle class="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition" aria-label="تغيير المظهر">
                     <i class="fa-solid fa-moon text-gray-600 dark:hidden"></i>
                     <i class="fa-solid fa-sun text-yellow-400 hidden dark:block"></i>
                 </button>
 
-                <a href="{{ route('wishlist.index') }}" class="w-10 h-10 flex items-center justify-center hover:text-sheinPink transition" title="المفضلة">
+                <a href="{{ route('wishlist.index') }}" class="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center hover:text-sheinPink transition" title="المفضلة">
                     <i class="fa-solid fa-heart text-xl"></i>
                 </a>
 
-                <a href="{{ route('cart.index') }}" class="w-10 h-10 flex items-center justify-center hover:text-sheinPink transition relative">
+                <a href="{{ route('cart.index') }}" class="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center hover:text-sheinPink transition relative" title="السلة">
                     <i class="fa-solid fa-bag-shopping text-xl"></i>
                     <span id="navbar-cart-count" class="absolute top-0 left-0 bg-sheinPink text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white dark:border-sheinDark">
                         {{ count(session('cart', [])) }}
@@ -82,13 +52,13 @@
                 </a>
 
                 @auth
-                    <div x-data="{ open: false }" class="relative">
-                        <button @click="open = !open" @click.away="open = false" class="flex items-center focus:outline-none">
+                    <div class="relative" data-user-menu>
+                        <button type="button" data-user-menu-toggle aria-label="فتح قائمة حسابي" aria-haspopup="true" aria-expanded="false" class="flex items-center focus:outline-none">
                             <div class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center font-bold text-sm border hover:border-sheinPink transition">
                                 {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                             </div>
                         </button>
-                        <div x-show="open" x-transition.opacity class="absolute left-0 mt-3 w-56 bg-white dark:bg-gray-800 rounded-xl shadow-xl py-2 z-50 border border-gray-100 dark:border-gray-700" style="display: none;">
+                        <div data-user-menu-panel hidden class="absolute left-0 mt-3 w-56 bg-white dark:bg-gray-800 rounded-xl shadow-xl py-2 z-50 border border-gray-100 dark:border-gray-700">
                             <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
                                 <p class="text-sm font-bold truncate">{{ auth()->user()->name }}</p>
                                 <p class="text-xs text-gray-500 truncate">{{ auth()->user()->email }}</p>
@@ -105,38 +75,63 @@
                         </div>
                     </div>
                 @else
-                    <button @click="authModalOpen = true; activeAuthTab = 'login'" class="bg-sheinPink hover:bg-red-600 text-white px-4 py-2 rounded-full font-bold transition text-sm hidden md:block">تسجيل الدخول</button>
+                    <button type="button" data-auth-open="login" class="bg-sheinPink hover:bg-red-600 text-white px-3 md:px-4 py-2 rounded-full font-bold transition text-sm" aria-label="تسجيل الدخول">
+                        <span class="md:hidden"><i class="fa-solid fa-user"></i></span>
+                        <span class="hidden md:inline">تسجيل الدخول</span>
+                    </button>
                 @endauth
             </div>
         </div>
+        <form action="{{ route('products.index') }}" method="GET" class="container mx-auto px-3 pb-2 md:hidden">
+            @if(request('category'))
+                <input type="hidden" name="category" value="{{ request('category') }}">
+            @endif
+            <div class="relative">
+                <input type="search" name="search" value="{{ request('search') }}" placeholder="ابحث عن منتج..."
+                       class="w-full rounded-full border-0 bg-sheinLight py-2.5 pr-10 pl-4 text-sm outline-none focus:ring-2 focus:ring-sheinPink dark:bg-gray-800">
+                <i class="fa-solid fa-magnifying-glass absolute right-4 top-3.5 text-xs text-gray-400"></i>
+            </div>
+        </form>
     </nav>
 
     <div>
-        <div x-show="sidebarOpen" x-transition.opacity class="fixed inset-0 bg-black/50 z-[60]" @click="sidebarOpen = false" style="display: none;"></div>
-        <div x-show="sidebarOpen" 
-             x-transition:enter="transition ease-out duration-300"
-             x-transition:enter-start="-translate-x-full"
-             x-transition:enter-end="translate-x-0"
-             x-transition:leave="transition ease-in duration-200"
-             x-transition:leave-start="translate-x-0"
-             x-transition:leave-end="-translate-x-full"
-             class="fixed inset-y-0 left-0 w-80 bg-white dark:bg-gray-800 shadow-2xl z-[70] overflow-y-auto"
-             style="display: none;">
+        <div data-store-sidebar-backdrop hidden class="fixed inset-0 bg-black/50 z-[60]"></div>
+        <div data-store-sidebar-panel hidden class="fixed inset-y-0 left-0 w-[min(20rem,85vw)] bg-white dark:bg-gray-800 shadow-2xl z-[70] overflow-y-auto transition-transform duration-300">
              
             <div class="p-6">
                 <div class="flex justify-between items-center mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
                     <h2 class="text-xl font-bold text-gray-800 dark:text-white">الأقسام</h2>
-                    <button @click="sidebarOpen = false" class="text-gray-500 hover:text-sheinPink transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+                    <button type="button" data-store-sidebar-close class="text-gray-500 hover:text-sheinPink transition" aria-label="إغلاق"><i class="fa-solid fa-xmark text-xl"></i></button>
                 </div>
                 <ul class="space-y-2">
                     <li>
                         <a href="{{ route('products.index') }}" class="block px-4 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-semibold {{ !request('category') ? 'text-sheinPink' : 'text-gray-700 dark:text-gray-300' }}">كل المنتجات</a>
                     </li>
                     <!-- إزالة الكاش لتفادي الأخطاء -->
-                    @foreach(\App\Models\Category::all() as $cat)
-                    <li>
-                        <a href="{{ route('products.index', ['category' => $cat->id]) }}" class="block px-4 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-semibold {{ request('category') == $cat->id ? 'text-sheinPink' : 'text-gray-700 dark:text-gray-300' }}">{{ $cat->name }}</a>
-                    </li>
+                    @foreach(\App\Models\Category::with('children')->whereNull('parent_id')->orderBy('name')->get() as $category)
+                        <li data-category-menu>
+                            <div class="flex items-center gap-2">
+                                <a href="{{ route('products.index', ['category' => $category->id]) }}#products-grid" class="flex-grow rounded-lg px-4 py-2 font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 {{ request('category') == $category->id ? 'text-sheinPink' : 'text-gray-700 dark:text-gray-300' }}">
+                                    {{ $category->name }}
+                                </a>
+                                @if($category->children->isNotEmpty())
+                                    <button type="button" data-category-toggle aria-expanded="{{ request('category') == $category->id || $category->children->contains('id', (int) request('category')) ? 'true' : 'false' }}" class="rounded-lg p-2 text-gray-500 hover:text-sheinPink" aria-label="عرض الأقسام الفرعية">
+                                        <i class="fa-solid fa-chevron-down text-xs transition"></i>
+                                    </button>
+                                @endif
+                            </div>
+                            @if($category->children->isNotEmpty())
+                                <ul data-category-panel {{ request('category') == $category->id || $category->children->contains('id', (int) request('category')) ? '' : 'hidden' }} class="mr-5 mt-1 space-y-1 border-r border-gray-200 pr-3 dark:border-gray-700">
+                                    @foreach($category->children as $child)
+                                        <li>
+                                            <a href="{{ route('products.index', ['category' => $child->id]) }}#products-grid" class="block rounded-lg px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 {{ request('category') == $child->id ? 'text-sheinPink' : 'text-gray-600 dark:text-gray-300' }}">
+                                                {{ $child->name }}
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </li>
                     @endforeach
                 </ul>
             </div>
@@ -144,18 +139,18 @@
     </div>
 
     <div>
-        <div x-show="authModalOpen" x-transition.opacity class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80]" @click="authModalOpen = false" style="display: none;"></div>
-        <div x-show="authModalOpen" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" class="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none" style="display: none;">
+        <div data-auth-backdrop hidden class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80]"></div>
+        <div data-auth-modal {{ $errors->any() ? '' : 'hidden' }} class="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
             <div class="bg-white dark:bg-sheinDark w-full max-w-md rounded-2xl shadow-2xl pointer-events-auto overflow-hidden border border-gray-100 dark:border-gray-800">
                 <div class="flex justify-end p-4 pb-0">
-                    <button @click="authModalOpen = false" class="text-gray-400 hover:text-sheinPink transition w-8 h-8 rounded-full flex items-center justify-center bg-gray-50 dark:bg-gray-800">
+                    <button type="button" data-auth-close class="text-gray-400 hover:text-sheinPink transition w-8 h-8 rounded-full flex items-center justify-center bg-gray-50 dark:bg-gray-800" aria-label="إغلاق">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
 
                 <div class="flex border-b border-gray-100 dark:border-gray-800 px-6">
-                    <button @click="activeAuthTab = 'login'" :class="activeAuthTab === 'login' ? 'border-sheinPink text-sheinPink' : 'border-transparent text-gray-500'" class="flex-1 py-3 font-bold text-lg border-b-2 transition">تسجيل الدخول</button>
-                    <button @click="activeAuthTab = 'register'" :class="activeAuthTab === 'register' ? 'border-sheinPink text-sheinPink' : 'border-transparent text-gray-500'" class="flex-1 py-3 font-bold text-lg border-b-2 transition">إنشاء حساب</button>
+                    <button type="button" data-auth-tab="login" class="flex-1 py-3 font-bold text-lg border-b-2 border-sheinPink text-sheinPink transition">تسجيل الدخول</button>
+                    <button type="button" data-auth-tab="register" class="flex-1 py-3 font-bold text-lg border-b-2 border-transparent text-gray-500 transition">إنشاء حساب</button>
                 </div>
 
                 <div class="p-6 md:p-8 max-h-[75vh] overflow-y-auto">
@@ -167,7 +162,7 @@
                         </div>
                     @endif
 
-                    <div x-show="activeAuthTab === 'login'" x-transition.opacity>
+                    <div data-auth-panel="login">
                         <form method="POST" action="{{ route('login') }}">
                             @csrf
                             <div class="mb-4">
@@ -191,7 +186,7 @@
                         </form>
                     </div>
 
-                    <div x-show="activeAuthTab === 'register'" style="display: none;" x-transition.opacity>
+                    <div data-auth-panel="register" hidden>
                         <form method="POST" action="{{ route('register') }}">
                             @csrf
                             <div class="mb-4">
@@ -236,16 +231,5 @@
         <p class="text-gray-500 text-sm">&copy; {{ date('Y') }} متجري. جميع الحقوق محفوظة.</p>
     </footer>
 
-    <script>
-        function toggleTheme() {
-            if (document.documentElement.classList.contains('dark')) {
-                document.documentElement.classList.remove('dark');
-                localStorage.theme = 'light';
-            } else {
-                document.documentElement.classList.add('dark');
-                localStorage.theme = 'dark';
-            }
-        }
-    </script>
 </body>
 </html>

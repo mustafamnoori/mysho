@@ -24,13 +24,15 @@ class ProductController extends Controller
         }
 
         if ($request->has('category') && $request->category != '') {
-            $query->where('category_id', $request->category);
+            $categoryId = (int) $request->category;
+            $childIds = Category::where('parent_id', $categoryId)->pluck('id');
+            $query->whereIn('category_id', $childIds->prepend($categoryId));
         }
 
-        $products = $query->latest()->paginate(12)->withQueryString();
-        $categories = Category::all();
+        $products = $query->latest()->paginate(12)->withQueryString()->fragment('products-grid');
+        $categories = Category::with('children')->whereNull('parent_id')->orderBy('name')->get();
         $currentCategory = $request->filled('category')
-            ? $categories->firstWhere('id', (int) $request->category)
+            ? Category::with('children', 'parent')->find((int) $request->category)
             : null;
 
         return view('products.index', compact('products', 'categories', 'currentCategory'));

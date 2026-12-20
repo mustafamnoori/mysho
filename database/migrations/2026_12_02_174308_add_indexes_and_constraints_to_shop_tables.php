@@ -10,13 +10,21 @@ return new class extends Migration
     public function up(): void
     {
         // 1. تنظيف أي تكرار محتمل في المفضلة قبل إضافة القيد الفريد
-        DB::statement('
-            DELETE w1 FROM wishlists w1
-            INNER JOIN wishlists w2
-            WHERE w1.id > w2.id
-              AND w1.user_id = w2.user_id
-              AND w1.product_id = w2.product_id
-        ');
+        $duplicates = DB::table('wishlists')
+            ->select('id', 'user_id', 'product_id')
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn ($wishlist) => $wishlist->user_id . ':' . $wishlist->product_id);
+
+        foreach ($duplicates as $rows) {
+            if ($rows->count() < 2) {
+                continue;
+            }
+
+            $rows->slice(1)->each(
+                fn ($wishlist) => DB::table('wishlists')->where('id', $wishlist->id)->delete()
+            );
+        }
 
         Schema::table('wishlists', function (Blueprint $table) {
             $table->unique(['user_id', 'product_id'], 'wishlists_user_product_unique');

@@ -59,10 +59,12 @@ class AdminOrderController extends Controller
         ]);
 
         $newStatus = $request->status;
-        $oldStatus = $order->status;
 
         try {
-            DB::transaction(function () use ($order, $oldStatus, $newStatus) {
+            DB::transaction(function () use ($order, $newStatus) {
+                $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+                $oldStatus = $order->status;
+
                 // إلغاء الطلب يُرجع الكميات للمخزون، وإعادة تفعيله تخصمها من جديد
                 if ($oldStatus !== 'cancelled' && $newStatus === 'cancelled') {
                     $this->restoreStock($order);
@@ -85,6 +87,9 @@ class AdminOrderController extends Controller
     public function destroy(Order $order)
     {
         DB::transaction(function () use ($order) {
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $order->load('items');
+
             // الطلب الملغي أُرجع مخزونه عند إلغائه، أما غيره فنُرجع كمياته الآن
             if ($order->status !== 'cancelled') {
                 $this->restoreStock($order);
@@ -103,7 +108,13 @@ class AdminOrderController extends Controller
     private function releaseCoupon(Order $order): void
     {
         if ($order->coupon_code) {
-            Coupon::where('code', $order->coupon_code)->where('used_count', '>', 0)->decrement('used_count');
+            $coupon = Coupon::where('code', $order->coupon_code)
+                ->lockForUpdate()
+                ->first();
+
+            if ($coupon && $coupon->used_count > 0) {
+                $coupon->decrement('used_count');
+            }
         }
     }
 
@@ -111,9 +122,20 @@ class AdminOrderController extends Controller
     {
         if ($order->coupon_code) {
             $coupon = Coupon::where('code', $order->coupon_code)->lockForUpdate()->first();
-            if ($coupon && ! $coupon->isExhausted()) {
-                $coupon->increment('used_count');
+
+            if (! $coupon) {
+                throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن الكوبون المرتبط لم يعد موجوداً.');
             }
+
+            if ($coupon->isExpired()) {
+                throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن الكوبون المرتبط منتهي الصلاحية.');
+            }
+
+            if ($coupon->isExhausted()) {
+                throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن الكوبون المرتبط استنفد حد الاستخدام.');
+            }
+
+            $coupon->increment('used_count');
         }
     }
 

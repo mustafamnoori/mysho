@@ -21,8 +21,8 @@ class AdminShippingController extends Controller
         ]);
 
         ShippingZone::create([
-            'city'      => $request->city,
-            'cost'      => $request->cost,
+            'city'      => trim($request->city),
+            'cost'      => (float) $request->cost,
             'is_active' => true,
         ]);
 
@@ -32,12 +32,14 @@ class AdminShippingController extends Controller
     public function update(Request $request, ShippingZone $shippingZone)
     {
         $request->validate([
+            'city'      => 'required|string|max:100|unique:shipping_zones,city,' . $shippingZone->id,
             'cost'      => 'required|numeric|min:0',
             'is_active' => 'nullable|boolean',
         ]);
 
         $shippingZone->update([
-            'cost'      => $request->cost,
+            'city'      => trim($request->city),
+            'cost'      => (float) $request->cost,
             'is_active' => $request->has('is_active'),
         ]);
 

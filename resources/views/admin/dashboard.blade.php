@@ -8,7 +8,7 @@
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">مرحباً بك مجدداً 👋</h1>
             <p class="text-gray-500 dark:text-gray-400 mt-2">إليك نظرة سريعة على أداء متجرك اليوم.</p>
         </div>
-        <a href="{{ route('admin.products.create') }}" class="bg-sheinPink hover:bg-red-600 text-white px-6 py-2.5 rounded-xl font-bold transition shadow-md flex items-center gap-2">
+        <a href="{{ route('admin.products.create') }}" class="bg-sheinPink hover:bg-red-600 text-white px-6 py-3 rounded-xl font-bold transition-all duration-300 hover:-translate-y-0.5 shadow-lg shadow-red-500/20 flex items-center gap-2">
             <i class="fa-solid fa-plus"></i> إضافة منتج سريع
         </a>
     </div>
@@ -16,7 +16,7 @@
     <!-- بطاقات الإحصائيات -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- المبيعات -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 border border-gray-100 dark:border-gray-700 relative overflow-hidden group">
+        <div class="modern-admin-card p-6 relative overflow-hidden group transition-all duration-300 hover:-translate-y-1">
             <div class="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
             <div class="flex justify-between items-center relative z-10">
                 <div>
@@ -30,7 +30,7 @@
         </div>
 
         <!-- الطلبات -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 border border-gray-100 dark:border-gray-700 relative overflow-hidden group">
+        <div class="modern-admin-card p-6 relative overflow-hidden group transition-all duration-300 hover:-translate-y-1">
             <div class="absolute top-0 right-0 w-24 h-24 bg-blue-50 dark:bg-blue-900/20 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
             <div class="flex justify-between items-center relative z-10">
                 <div>
@@ -44,7 +44,7 @@
         </div>
 
         <!-- المنتجات -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 border border-gray-100 dark:border-gray-700 relative overflow-hidden group">
+        <div class="modern-admin-card p-6 relative overflow-hidden group transition-all duration-300 hover:-translate-y-1">
             <div class="absolute top-0 right-0 w-24 h-24 bg-yellow-50 dark:bg-yellow-900/20 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
             <div class="flex justify-between items-center relative z-10">
                 <div>
@@ -58,7 +58,7 @@
         </div>
 
         <!-- العملاء -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 border border-gray-100 dark:border-gray-700 relative overflow-hidden group">
+        <div class="modern-admin-card p-6 relative overflow-hidden group transition-all duration-300 hover:-translate-y-1">
             <div class="absolute top-0 right-0 w-24 h-24 bg-purple-50 dark:bg-purple-900/20 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
             <div class="flex justify-between items-center relative z-10">
                 <div>
@@ -73,7 +73,7 @@
     </div>
 
     <!-- أحدث الطلبات -->
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+    <div class="modern-admin-card p-6">
         <div class="flex justify-between items-center mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
             <h2 class="text-xl font-bold text-gray-900 dark:text-white">أحدث الطلبات</h2>
             <a href="{{ route('admin.orders.index') }}" class="text-sm font-bold text-sheinPink hover:underline">عرض كل الطلبات <i class="fa-solid fa-arrow-left mr-1"></i></a>

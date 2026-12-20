@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>فاتورة رقم {{ $order->order_number }}</title>
-    <script src="https://tailwindcss.com"></script>
+    @vite(['resources/css/app.css'])
     <style>
         @media print {
             .no-print { display: none !important; }
@@ -16,7 +16,7 @@
 
     <div class="max-w-3xl mx-auto mb-4 flex justify-between items-center no-print">
         <a href="{{ url()->previous() }}" class="text-sm font-bold text-gray-600 hover:text-gray-900">← العودة</a>
-        <button onclick="window.print()" class="bg-pink-600 hover:bg-pink-700 text-white font-bold px-6 py-2.5 rounded-xl shadow transition">
+        <button type="button" data-print-invoice class="bg-pink-600 hover:bg-pink-700 text-white font-bold px-6 py-2.5 rounded-xl shadow transition">
             طباعة / حفظ كـ PDF
         </button>
     </div>

@@ -3,7 +3,7 @@
 @section('title', 'إتمام الطلب | متجري')
 
 @section('content')
-    <div class="container mx-auto px-4 py-8 md:py-12">
+    <div class="container mx-auto px-4 py-8 md:py-12" data-checkout-base-total="{{ (float) $finalTotal }}">
         <h1 class="text-2xl md:text-3xl font-extrabold text-gray-900 dark:text-white mb-8">إتمام الطلب</h1>
 
         @if(!empty($notices))
@@ -124,31 +124,4 @@
         </div>
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            const select = document.getElementById('shipping_zone_select');
-            const shippingDisplay = document.getElementById('shipping_cost_display');
-            const totalDisplay = document.getElementById('grand_total_display');
-            const baseTotal = {{ (float) $finalTotal }};
-
-            function formatIQD(num) {
-                return Math.round(num).toLocaleString('en-US') + ' د.ع';
-            }
-
-            function updateShipping() {
-                const option = select.options[select.selectedIndex];
-                if (!option || !option.value) {
-                    shippingDisplay.textContent = 'اختر المحافظة';
-                    totalDisplay.textContent = formatIQD(baseTotal);
-                    return;
-                }
-                const cost = parseFloat(option.dataset.cost || 0);
-                shippingDisplay.textContent = cost === 0 ? 'مجاني' : formatIQD(cost);
-                totalDisplay.textContent = formatIQD(baseTotal + cost);
-            }
-
-            select.addEventListener('change', updateShipping);
-            updateShipping();
-        });
-    </script>
 @endsection
