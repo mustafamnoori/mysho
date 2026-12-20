@@ -32,7 +32,7 @@
                             <td class="p-4 font-semibold text-gray-700 dark:text-gray-300">{{ number_format($coupon->min_order, 0) }} د.ع</td>
                             <td class="p-4 text-sm text-gray-500 dark:text-gray-400">{{ $coupon->expires_at ?? 'غير محدد' }}</td>
                             <td class="p-4">
-                                <form action="{{ route('admin.coupons.destroy', $coupon->id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من الحذف؟');">
+                                <form action="{{ route('admin.coupons.destroy', $coupon->id) }}" method="POST" data-confirm="هل أنت متأكد من الحذف؟">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-2 rounded-lg hover:bg-red-100 transition" title="حذف"><i class="fa-solid fa-trash-can"></i></button>

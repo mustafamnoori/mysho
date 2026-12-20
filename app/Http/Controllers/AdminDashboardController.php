@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\WhatsAppSetting;
 
 class AdminDashboardController extends Controller
 {
@@ -16,10 +17,16 @@ class AdminDashboardController extends Controller
         $totalCustomers = User::where('role', 'customer')->count();
 
         $recentOrders = Order::with('user')->latest()->take(5)->get();
+        $unreadOrdersCount = Order::whereNull('admin_read_at')->count();
 
-        // تنبيهات انخفاض المخزون (المنتجات التي كميتها 5 قطع أو أقل)
-        $lowStockProducts = Product::where('stock', '<=', 5)
+        // تنبيهات انخفاض المخزون حسب الحدّ المضبوط في إعدادات واتساب (الافتراضي 5)
+        $lowStockThreshold = WhatsAppSetting::current()?->threshold() ?? 5;
+        $lowStockQuery = Product::where('stock', '<=', $lowStockThreshold);
+
+        $lowStockCount = (clone $lowStockQuery)->count();
+        $lowStockProducts = (clone $lowStockQuery)
             ->orderBy('stock', 'asc')
+            ->orderBy('name')
             ->take(10)
             ->get();
 
@@ -29,7 +36,10 @@ class AdminDashboardController extends Controller
             'totalProducts',
             'totalCustomers',
             'recentOrders',
-            'lowStockProducts'
+            'unreadOrdersCount',
+            'lowStockProducts',
+            'lowStockCount',
+            'lowStockThreshold'
         ));
     }
 }

@@ -16,11 +16,13 @@ class OrderInvoiceController extends Controller
 
         $order->load('items.product', 'user');
 
-        // حساب المجموع الفرعي للمنتجات والخصم للعرض في الفاتورة
+        // حساب المجموع الفرعي للمنتجات والخصومات للعرض في الفاتورة
         $subtotal = $order->items->sum(fn ($item) => $item->price * $item->quantity);
         $shipping = (float) ($order->shipping_cost ?? 0);
         $discount = max(0, round(($subtotal + $shipping) - (float) $order->total, 2));
+        $pointsDiscount = min($discount, max(0, round((float) ($order->points_discount ?? 0), 2)));
+        $couponDiscount = max(0, round($discount - $pointsDiscount, 2));
 
-        return view('orders.invoice', compact('order', 'subtotal', 'shipping', 'discount'));
+        return view('orders.invoice', compact('order', 'subtotal', 'shipping', 'discount', 'pointsDiscount', 'couponDiscount'));
     }
 }

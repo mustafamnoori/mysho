@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
@@ -22,7 +23,7 @@ class AdminCategoryController extends Controller
         return view('admin.categories.create', compact('categories'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, ActivityLogger $logger)
     {
         $request->validate([
             'name' => 'required|string|max:255',
@@ -35,12 +36,14 @@ class AdminCategoryController extends Controller
             ? $request->file('image')->store('categories', 'public')
             : null;
 
-        Category::create([
+        $category = Category::create([
             'name' => $request->name,
             'slug' => $slug . '-' . time(),
             'parent_id' => $request->parent_id,
             'image' => $imagePath,
         ]);
+
+        $logger->created($category, $category->name);
 
         return redirect()->route('admin.categories.index')->with('success', 'تم إضافة التصنيف بنجاح!');
     }
@@ -55,7 +58,7 @@ class AdminCategoryController extends Controller
         return view('admin.categories.edit', compact('category', 'categories'));
     }
 
-    public function update(Request $request, Category $category)
+    public function update(Request $request, Category $category, ActivityLogger $logger)
     {
         $request->validate([
             'name' => 'required|string|max:255',
@@ -78,6 +81,9 @@ class AdminCategoryController extends Controller
         $slug = Str::slug($request->name, '-', 'ar') ?: 'category';
         $imagePath = $category->image;
 
+        // لقطة من القيم قبل التعديل لسجل النشاطات
+        $before = $category->getAttributes();
+
         if ($request->hasFile('image')) {
             if ($imagePath) {
                 Storage::disk('public')->delete($imagePath);
@@ -92,10 +98,12 @@ class AdminCategoryController extends Controller
             'image' => $imagePath,
         ]);
 
+        $logger->updated($category, $before, $category->name);
+
         return redirect()->route('admin.categories.index')->with('success', 'تم تحديث التصنيف بنجاح!');
     }
 
-    public function destroy(Category $category)
+    public function destroy(Category $category, ActivityLogger $logger)
     {
         // منع الحذف إذا كان التصنيف مرتبطاً بمنتجات (بما فيها المحذوفة ناعماً) لتفادي خطأ المفتاح الأجنبي
         if ($category->products()->withTrashed()->exists()) {
@@ -113,6 +121,9 @@ class AdminCategoryController extends Controller
         }
 
         $category->delete();
+
+        $logger->deleted($category, $category->name);
+
         return redirect()->route('admin.categories.index')->with('success', 'تم حذف التصنيف بنجاح!');
     }
 }

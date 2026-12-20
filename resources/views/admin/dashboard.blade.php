@@ -13,6 +13,49 @@
         </a>
     </div>
 
+    <!-- تنبيه المنتجات منخفضة المخزون -->
+    @if($lowStockProducts->isNotEmpty())
+        <div id="low-stock" data-low-stock-alert class="mb-8 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-900/10 p-5 md:p-6 scroll-mt-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                    <span class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xl flex-shrink-0">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-lg font-extrabold text-amber-900 dark:text-amber-300">تنبيه: منتجات منخفضة المخزون</h2>
+                        <p class="text-sm text-amber-800/80 dark:text-amber-400/80">
+                            {{ $lowStockCount }} {{ $lowStockCount === 1 ? 'منتج' : 'منتجات' }} كميته {{ $lowStockThreshold }} قطع أو أقل. يُنصح بإعادة التعبئة.
+                        </p>
+                    </div>
+                </div>
+                <a href="{{ route('admin.products.index') }}" class="inline-flex items-center gap-2 text-sm font-bold text-amber-800 dark:text-amber-300 hover:text-sheinPink transition">
+                    إدارة المنتجات <i class="fa-solid fa-arrow-left"></i>
+                </a>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                @foreach($lowStockProducts as $product)
+                    <a href="{{ route('admin.products.edit', $product) }}" class="group bg-white/80 dark:bg-gray-800/70 border border-amber-100 dark:border-amber-900/30 rounded-xl p-4 flex items-center justify-between gap-3 hover:border-amber-300 dark:hover:border-amber-700 transition">
+                        <div class="min-w-0">
+                            <p class="font-bold text-sm text-gray-900 dark:text-white truncate">{{ $product->name }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ number_format($product->price, 0) }} د.ع</p>
+                        </div>
+                        <span class="flex-shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold {{ (int) $product->stock === 0 ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' }}">
+                            <span class="h-1.5 w-1.5 rounded-full {{ (int) $product->stock === 0 ? 'bg-red-500' : 'bg-amber-500' }}"></span>
+                            {{ (int) $product->stock === 0 ? 'نفدت الكمية' : 'متبقي ' . (int) $product->stock }}
+                        </span>
+                    </a>
+                @endforeach
+            </div>
+
+            @if($lowStockCount > $lowStockProducts->count())
+                <p class="mt-4 text-xs font-bold text-amber-800 dark:text-amber-400">
+                    يتم عرض أول {{ $lowStockProducts->count() }} منتجات فقط من أصل {{ $lowStockCount }}.
+                </p>
+            @endif
+        </div>
+    @endif
+
     <!-- بطاقات الإحصائيات -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- المبيعات -->
@@ -74,8 +117,16 @@
 
     <!-- أحدث الطلبات -->
     <div class="modern-admin-card p-6">
-        <div class="flex justify-between items-center mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
-            <h2 class="text-xl font-bold text-gray-900 dark:text-white">أحدث الطلبات</h2>
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <h2 class="text-xl font-bold text-gray-900 dark:text-white">أحدث الطلبات</h2>
+                @if($unreadOrdersCount > 0)
+                    <span data-unread-orders-summary class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-extrabold text-red-600 dark:bg-red-900/20 dark:text-red-300">
+                        <span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>
+                        {{ $unreadOrdersCount }} طلب غير مقروء
+                    </span>
+                @endif
+            </div>
             <a href="{{ route('admin.orders.index') }}" class="text-sm font-bold text-sheinPink hover:underline">عرض كل الطلبات <i class="fa-solid fa-arrow-left mr-1"></i></a>
         </div>
         
@@ -98,30 +149,22 @@
                     </thead>
                     <tbody>
                         @foreach($recentOrders as $order)
-                            <tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
+                            <tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition {{ $order->is_unread ? 'bg-red-50/50 dark:bg-red-900/10' : '' }}" @if($order->is_unread) data-unread-order @endif>
                                 <td class="p-4 font-bold text-sheinPink">
-                                    <a href="{{ route('admin.orders.show', $order->id) }}">{{ $order->order_number }}</a>
+                                    <span class="inline-flex items-center gap-2">
+                                        @if($order->is_unread)
+                                            <span class="h-2 w-2 rounded-full bg-red-500 ring-4 ring-red-100 dark:ring-red-900/30" title="طلب جديد غير مقروء"></span>
+                                        @endif
+                                        <a href="{{ route('admin.orders.show', $order->id) }}">{{ $order->order_number }}</a>
+                                        @if($order->is_unread)
+                                            <span class="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-600 dark:bg-red-900/40 dark:text-red-300">جديد</span>
+                                        @endif
+                                    </span>
                                 </td>
                                 <td class="p-4 font-semibold text-gray-800 dark:text-gray-200">{{ $order->user ? $order->user->name : 'زائر' }}</td>
                                 <td class="p-4 font-bold text-gray-900 dark:text-white">{{ number_format($order->total, 0) }} د.ع</td>
                                 <td class="p-4">
-                                    @php
-                                        $statusColors = [
-                                            'pending' => 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400', 
-                                            'paid' => 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400', 
-                                            'shipped' => 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400', 
-                                            'delivered' => 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', 
-                                            'cancelled' => 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                                        ];
-                                        $statusNames = [
-                                            'pending' => 'قيد الانتظار', 
-                                            'paid' => 'تم الدفع', 
-                                            'shipped' => 'تم الشحن', 
-                                            'delivered' => 'تم التوصيل', 
-                                            'cancelled' => 'ملغي'
-                                        ];
-                                    @endphp
-                                    <span class="px-3 py-1 rounded-full text-xs font-bold {{ $statusColors[$order->status] ?? 'bg-gray-100' }}">{{ $statusNames[$order->status] ?? $order->status }}</span>
+                                    <span class="px-3 py-1 rounded-full text-xs font-bold {{ $order->status_badge_classes }}">{{ $order->status_label }}</span>
                                 </td>
                                 <td class="p-4 text-sm text-gray-500 dark:text-gray-400">{{ $order->created_at->format('Y-m-d') }}</td>
                             </tr>

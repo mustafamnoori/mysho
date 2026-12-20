@@ -1,5 +1,7 @@
 @extends('layouts.store')
 
+@section('title', 'طلباتي | متجري')
+
 @section('content')
     <div class="container mx-auto px-4 py-12">
         <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white mb-8">طلباتي</h1>
@@ -31,16 +33,15 @@
                                     <td class="p-4 text-sm text-gray-600 dark:text-gray-400">{{ $order->created_at->format('Y-m-d') }}</td>
                                     <td class="p-4 font-bold text-gray-900 dark:text-white">{{ number_format($order->total, 0) }} د.ع</td>
                                     <td class="p-4">
-                                        @php
-                                            $statusColors = ['pending' => 'bg-yellow-100 text-yellow-700', 'paid' => 'bg-blue-100 text-blue-700', 'shipped' => 'bg-purple-100 text-purple-700', 'delivered' => 'bg-green-100 text-green-700', 'cancelled' => 'bg-red-100 text-red-700'];
-                                            $statusNames = ['pending' => 'قيد الانتظار', 'paid' => 'تم الدفع', 'shipped' => 'تم الشحن', 'delivered' => 'تم التوصيل', 'cancelled' => 'ملغي'];
-                                        @endphp
-                                        <span class="px-3 py-1 rounded-full text-xs font-bold {{ $statusColors[$order->status] ?? 'bg-gray-100 text-gray-700' }}">
-                                            {{ $statusNames[$order->status] ?? $order->status }}
+                                        <span class="px-3 py-1 rounded-full text-xs font-bold {{ $order->status_badge_classes }}">
+                                            {{ $order->status_label }}
                                         </span>
                                     </td>
                                     <td class="p-4 text-left">
-                                        <a href="{{ route('customer.orders.show', $order->id) }}" class="inline-block border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-full text-sm font-bold hover:border-sheinPink hover:text-sheinPink transition">التفاصيل</a>
+                                        <div class="flex items-center justify-end gap-2">
+                                            <a href="{{ route('customer.orders.track', $order->id) }}" class="inline-block bg-sheinPink px-4 py-2 rounded-full text-sm font-bold text-white hover:bg-red-600 transition">تتبع</a>
+                                            <a href="{{ route('customer.orders.show', $order->id) }}" class="inline-block border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-full text-sm font-bold hover:border-sheinPink hover:text-sheinPink transition">التفاصيل</a>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

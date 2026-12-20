@@ -11,16 +11,6 @@
             </button>
         </div>
 
-        @if($errors->any())
-            <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-                <ul class="list-inside list-disc space-y-1">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         <div class="overflow-x-auto">
             <table class="w-full text-right border-collapse">
                 <thead>
@@ -36,9 +26,15 @@
                         <tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition">
                             <td class="p-4">
                                 <input form="shipping-edit-{{ $zone->id }}" type="text" name="city" value="{{ old('city', $zone->city) }}" class="w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700">
+                                @if(old('form_context') === 'edit-' . $zone->id)
+                                    <x-input-error :messages="$errors->get('city')" class="mt-2" />
+                                @endif
                             </td>
                             <td class="p-4">
                                 <input form="shipping-edit-{{ $zone->id }}" type="number" name="cost" value="{{ old('cost', $zone->cost) }}" min="0" step="0.01" class="w-40 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700" required>
+                                @if(old('form_context') === 'edit-' . $zone->id)
+                                    <x-input-error :messages="$errors->get('cost')" class="mt-2" />
+                                @endif
                             </td>
                             <td class="p-4">
                                 <span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $zone->is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300' }}">
@@ -54,13 +50,14 @@
                                     <form id="shipping-edit-{{ $zone->id }}" action="{{ route('admin.shipping.update', $zone) }}" method="POST" class="contents">
                                         @csrf
                                         @method('PATCH')
+                                        <input type="hidden" name="form_context" value="edit-{{ $zone->id }}">
                                         <label class="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
                                             <input type="checkbox" name="is_active" value="1" {{ $zone->is_active ? 'checked' : '' }} class="rounded text-sheinPink focus:ring-sheinPink">
                                             مفعلة
                                         </label>
                                     </form>
 
-                                    <form action="{{ route('admin.shipping.destroy', $zone) }}" method="POST" onsubmit="return confirm('هل تريد حذف هذه المحافظة؟');">
+                                    <form action="{{ route('admin.shipping.destroy', $zone) }}" method="POST" data-confirm="هل تريد حذف هذه المحافظة؟">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-2 rounded-lg hover:bg-red-100 transition" title="حذف">
@@ -79,7 +76,7 @@
             </table>
         </div>
 
-        <div data-shipping-add-modal {{ old('city') ? '' : 'hidden' }} class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div data-shipping-add-modal {{ old('form_context') === 'create' ? '' : 'hidden' }} class="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/60" data-shipping-add-close></div>
             <div class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-800">
                 <div class="mb-6 flex items-center justify-between">
@@ -91,13 +88,16 @@
 
                 <form action="{{ route('admin.shipping.store') }}" method="POST">
                     @csrf
+                    <input type="hidden" name="form_context" value="create">
                     <div class="mb-4">
                         <label for="shipping-city" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">اسم المحافظة</label>
                         <input id="shipping-city" type="text" name="city" value="{{ old('city') }}" class="w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700" required>
+                        <x-input-error :messages="$errors->get('city')" class="mt-2" />
                     </div>
                     <div class="mb-6">
                         <label for="shipping-cost" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">سعر التوصيل</label>
                         <input id="shipping-cost" type="number" name="cost" value="{{ old('cost', 0) }}" min="0" step="0.01" class="w-full rounded-xl border-gray-300 dark:border-gray-600 dark:bg-gray-700" required>
+                        <x-input-error :messages="$errors->get('cost')" class="mt-2" />
                     </div>
                     <button type="submit" class="w-full rounded-xl bg-sheinPink px-5 py-3 font-bold text-white transition hover:bg-red-600">حفظ المحافظة</button>
                 </form>

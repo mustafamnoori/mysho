@@ -13,8 +13,15 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'phone',
+        'whatsapp_opt_in_at',
         'password',
     ];
+
+    protected $attributes = [
+        'loyalty_points' => 0,
+    ];
+
     public function wishlist()
     {
         return $this->hasMany(Wishlist::class);
@@ -28,13 +35,32 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'whatsapp_opt_in_at' => 'datetime',
             'password' => 'hashed',
+            'loyalty_points' => 'integer',
         ];
+    }
+
+    public function loyaltyTransactions()
+    {
+        return $this->hasMany(LoyaltyTransaction::class);
     }
 
     // علاقة المستخدم بطلباته
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    // عناوين الشحن المحفوظة في دفتر العناوين
+    public function addresses()
+    {
+        return $this->hasMany(Address::class);
+    }
+
+    public function defaultAddress(): ?Address
+    {
+        return $this->addresses()->where('is_default', true)->first()
+            ?? $this->addresses()->orderBy('id')->first();
     }
 }

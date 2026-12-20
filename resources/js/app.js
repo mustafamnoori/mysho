@@ -51,9 +51,10 @@ function restoreScroll(state) {
         return;
     }
 
-    const restore = () => {
-        const scroller = state.container === 'admin' ? getAdminScroller() : null;
+    const scroller = state.container === 'admin' ? getAdminScroller() : null;
+    const root = document.documentElement;
 
+    const restore = () => {
         if (scroller) {
             scroller.style.scrollBehavior = 'auto';
             scroller.scrollTo({
@@ -62,7 +63,7 @@ function restoreScroll(state) {
                 behavior: 'auto',
             });
         } else {
-            document.documentElement.style.scrollBehavior = 'auto';
+            root.style.scrollBehavior = 'auto';
             window.scrollTo({
                 left: state.x || 0,
                 top: state.y || 0,
@@ -71,11 +72,18 @@ function restoreScroll(state) {
         }
     };
 
-    requestAnimationFrame(() => {
+    restore();
+    requestAnimationFrame(restore);
+    window.setTimeout(() => {
         restore();
-        requestAnimationFrame(restore);
-        window.setTimeout(restore, 100);
-    });
+
+        // نعيد التمرير الناعم بعد انتهاء الاستعادة.
+        if (scroller) {
+            scroller.style.scrollBehavior = '';
+        } else {
+            root.style.scrollBehavior = '';
+        }
+    }, 120);
 }
 
 function restoreCurrentPage() {
@@ -142,14 +150,26 @@ document.addEventListener('click', (event) => {
         return;
     }
 
-    if (destination.hash && destination.pathname === location.pathname) {
+    if (destination.hash && destination.pathname === location.pathname && destination.search === location.search) {
         return;
     }
 
     const state = getCurrentScroll();
     saveScroll(location.href);
-    writeJson(SCROLL_PREFIX + destination.href, state);
-    writeJson(PENDING_SCROLL_KEY, state);
+
+    if (destination.pathname === location.pathname) {
+        // نفس الصفحة (فلاتر/ترقيم): نحافظ على الموضع ونعتمد على #products-grid.
+        writeJson(SCROLL_PREFIX + destination.href, state);
+        writeJson(PENDING_SCROLL_KEY, state);
+    } else {
+        // الانتقال إلى صفحة جديدة يبدأ من الأعلى مثل المتاجر الاحترافية.
+        try {
+            sessionStorage.removeItem(SCROLL_PREFIX + destination.href);
+        } catch {
+            // تجاهل تعذّر الوصول إلى sessionStorage.
+        }
+        writeJson(PENDING_SCROLL_KEY, { x: 0, y: 0, container: 'window' });
+    }
 });
 
 document.addEventListener('submit', (event) => {
@@ -213,6 +233,33 @@ document.querySelectorAll('[data-store-sidebar-close], [data-store-sidebar-backd
 
 const adminSidebar = document.querySelector('[data-admin-sidebar]');
 const adminSidebarBackdrop = document.querySelector('[data-admin-sidebar-backdrop]');
+const adminSidebarNav = adminSidebar?.querySelector('[data-admin-sidebar-nav]');
+
+// تمرير قائمة لوحة التحكم بعجلة الماوس أياً كان مكان المؤشر فوق الشريط الجانبي
+if (adminSidebar && adminSidebarNav) {
+    adminSidebar.addEventListener('wheel', (event) => {
+        if (event.defaultPrevented || event.ctrlKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+            return;
+        }
+
+        const maxScroll = adminSidebarNav.scrollHeight - adminSidebarNav.clientHeight;
+
+        if (maxScroll <= 0) {
+            return;
+        }
+
+        const unit = event.deltaMode === 1
+            ? 16
+            : event.deltaMode === 2
+                ? adminSidebarNav.clientHeight
+                : 1;
+        const next = Math.min(maxScroll, Math.max(0, adminSidebarNav.scrollTop + event.deltaY * unit));
+
+        adminSidebarNav.scrollTop = next;
+        // نمنع تمرير محتوى الصفحة خلف القائمة عند الوصول إلى أول أو آخر رابط
+        event.preventDefault();
+    }, { passive: false });
+}
 
 function setAdminSidebar(open) {
     if (!adminSidebar || !adminSidebarBackdrop) {
@@ -271,6 +318,7 @@ function setAuthModal(open) {
 
 if (authModal && !authModal.hasAttribute('hidden')) {
     setAuthModal(true);
+    setAuthTab(authModal.dataset.authInitialTab || 'login');
 } else {
     setAuthModal(false);
 }
@@ -318,10 +366,48 @@ document.querySelectorAll('[data-category-toggle]').forEach((toggle) => {
     });
 });
 
-document.querySelectorAll('[data-delete-account-open]').forEach((button) => {
+document.querySelectorAll('[data-modal-open]').forEach((button) => {
     button.addEventListener('click', () => {
-        if (window.confirm('هل أنت متأكد من حذف الحساب نهائياً؟')) {
-            document.querySelector('form[action*="/profile"]')?.requestSubmit();
+        const modal = document.getElementById(button.dataset.modalOpen);
+
+        if (! modal) {
+            return;
+        }
+
+        modal.hidden = false;
+        modal.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
+    });
+});
+
+document.querySelectorAll('[data-modal-close]').forEach((element) => {
+    element.addEventListener('click', () => {
+        const modal = element.closest('[data-native-modal]');
+
+        if (modal) {
+            modal.hidden = true;
+        }
+    });
+});
+
+document.querySelectorAll('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        if (! window.confirm(form.dataset.confirm)) {
+            event.preventDefault();
+        }
+    });
+});
+
+document.querySelectorAll('[data-auto-submit]').forEach((field) => {
+    field.addEventListener('change', () => field.form?.requestSubmit());
+});
+
+// ننظّف رابط الفلاتر من الحقول الفارغة (category=&size=... تصبح category فقط).
+document.querySelectorAll('form[data-filter-form]').forEach((form) => {
+    form.addEventListener('formdata', (event) => {
+        for (const [name, value] of Array.from(event.formData.entries())) {
+            if (value === '') {
+                event.formData.delete(name);
+            }
         }
     });
 });
@@ -387,10 +473,74 @@ document.querySelectorAll('[data-product-gallery]').forEach((gallery) => {
         });
     }
 
-    gallery.querySelector('[data-gallery-next]')?.addEventListener('click', () => show(current + 1));
-    gallery.querySelector('[data-gallery-prev]')?.addEventListener('click', () => show(current - 1));
-    thumbnails.forEach((thumbnail, index) => thumbnail.addEventListener('click', () => show(index)));
+    gallery.querySelector('[data-gallery-next]')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        show(current + 1);
+    });
+    gallery.querySelector('[data-gallery-prev]')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        show(current - 1);
+    });
+    thumbnails.forEach((thumbnail, index) => thumbnail.addEventListener('click', (event) => {
+        event.preventDefault();
+        show(index);
+    }));
     show(0);
+});
+
+document.querySelectorAll('[data-hero-slider]').forEach((slider) => {
+    const slides = Array.from(slider.querySelectorAll('[data-hero-slide]'));
+    const container = slider.parentElement;
+    const dots = Array.from(container.querySelectorAll('[data-hero-dot]'));
+
+    if (slides.length < 2) {
+        return;
+    }
+
+    let active = 0;
+
+    const setActive = (index) => {
+        active = Math.min(Math.max(index, 0), slides.length - 1);
+
+        dots.forEach((dot, dotIndex) => {
+            const isActive = dotIndex === active;
+            dot.classList.toggle('bg-white', isActive);
+            dot.classList.toggle('bg-white/50', !isActive);
+            dot.setAttribute('aria-current', String(isActive));
+        });
+    };
+
+    const goTo = (index) => {
+        const target = slides[((index % slides.length) + slides.length) % slides.length];
+
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    };
+
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    setActive(slides.indexOf(entry.target));
+                }
+            });
+        }, { root: slider, threshold: 0.6 });
+
+        slides.forEach((slide) => observer.observe(slide));
+    }
+
+    Array.from(container.querySelectorAll('[data-hero-prev]')).forEach((button) => {
+        button.addEventListener('click', () => goTo(active - 1));
+    });
+
+    Array.from(container.querySelectorAll('[data-hero-next]')).forEach((button) => {
+        button.addEventListener('click', () => goTo(active + 1));
+    });
+
+    dots.forEach((dot, index) => dot.addEventListener('click', () => goTo(index)));
+
+    setActive(0);
 });
 
 document.querySelector('[data-print-invoice]')?.addEventListener('click', () => window.print());
@@ -399,30 +549,201 @@ const shippingSelect = document.getElementById('shipping_zone_select');
 const shippingDisplay = document.getElementById('shipping_cost_display');
 const grandTotalDisplay = document.getElementById('grand_total_display');
 const checkoutBaseTotal = Number(document.body.dataset.checkoutBaseTotal || 0);
+const pointsWidget = document.querySelector('[data-points-widget]');
+let checkoutPointsDiscount = 0;
 
 function formatIQD(amount) {
     return `${Math.round(amount).toLocaleString('en-US')} د.ع`;
 }
 
-function updateCheckoutShipping() {
+function currentShippingCost() {
+    if (!shippingSelect) {
+        return 0;
+    }
+
+    const option = shippingSelect.options[shippingSelect.selectedIndex];
+
+    if (!option || !option.value) {
+        return null;
+    }
+
+    return Number.parseFloat(option.dataset.cost || 0);
+}
+
+function renderCheckoutTotals() {
     if (!shippingSelect || !shippingDisplay || !grandTotalDisplay) {
         return;
     }
 
-    const option = shippingSelect.options[shippingSelect.selectedIndex];
-    if (!option || !option.value) {
+    const cost = currentShippingCost();
+
+    if (cost === null) {
         shippingDisplay.textContent = 'اختر المحافظة';
-        grandTotalDisplay.textContent = formatIQD(checkoutBaseTotal);
+        grandTotalDisplay.textContent = formatIQD(Math.max(0, checkoutBaseTotal - checkoutPointsDiscount));
         return;
     }
 
-    const cost = Number.parseFloat(option.dataset.cost || 0);
     shippingDisplay.textContent = cost === 0 ? 'مجاني' : formatIQD(cost);
-    grandTotalDisplay.textContent = formatIQD(checkoutBaseTotal + cost);
+    grandTotalDisplay.textContent = formatIQD(Math.max(0, checkoutBaseTotal - checkoutPointsDiscount) + cost);
+}
+
+function updateCheckoutShipping() {
+    renderCheckoutTotals();
 }
 
 shippingSelect?.addEventListener('change', updateCheckoutShipping);
 updateCheckoutShipping();
+
+/* --------------------------------------------------------------------------
+   نقاط الولاء: حساب خصم النقاط والنقاط المكتسبة وتحديث الإجمالي في صفحة الدفع
+   -------------------------------------------------------------------------- */
+
+if (pointsWidget) {
+    const pointsInput = pointsWidget.querySelector('[data-points-input]');
+    const maxButton = pointsWidget.querySelector('[data-points-max]');
+    const valuePreview = pointsWidget.querySelector('[data-points-value-preview]');
+    const earnPreview = pointsWidget.querySelector('[data-points-earn-preview]');
+    const discountRow = document.querySelector('[data-points-discount-row]');
+    const discountDisplay = document.querySelector('[data-points-discount-display]');
+    const usedLabel = document.querySelector('[data-points-used-label]');
+    const pointValue = Number(pointsWidget.dataset.pointValue || 0);
+    const earnRate = Number(pointsWidget.dataset.earnRate || 0);
+    const baseTotal = Number(pointsWidget.dataset.baseTotal || checkoutBaseTotal || 0);
+    const maxPoints = Math.max(0, Number.parseInt(pointsWidget.dataset.maxPoints || '0', 10) || 0);
+
+    const syncPoints = (clampValue = false) => {
+        if (!pointsInput) {
+            return;
+        }
+
+        let points = Number.parseInt(pointsInput.value || '0', 10);
+
+        if (! Number.isFinite(points) || points < 0) {
+            points = 0;
+        }
+
+        if (points > maxPoints) {
+            points = maxPoints;
+
+            if (clampValue) {
+                pointsInput.value = String(points);
+            }
+        }
+
+        const discount = Math.min(baseTotal, Math.round(points * pointValue * 100) / 100);
+        const afterPoints = Math.max(0, baseTotal - discount);
+        const estimatedEarn = Math.floor((afterPoints / 1000) * earnRate);
+
+        checkoutPointsDiscount = discount;
+
+        if (valuePreview) {
+            valuePreview.textContent = Math.round(discount).toLocaleString('en-US');
+        }
+
+        if (earnPreview) {
+            earnPreview.textContent = estimatedEarn.toLocaleString('en-US');
+        }
+
+        if (discountRow) {
+            discountRow.hidden = discount <= 0;
+        }
+
+        if (discountDisplay) {
+            discountDisplay.textContent = `- ${formatIQD(discount)}`;
+        }
+
+        if (usedLabel) {
+            usedLabel.textContent = points.toLocaleString('en-US');
+        }
+
+        renderCheckoutTotals();
+    };
+
+    pointsInput?.addEventListener('input', () => syncPoints(false));
+    pointsInput?.addEventListener('change', () => syncPoints(true));
+    maxButton?.addEventListener('click', () => {
+        if (pointsInput) {
+            pointsInput.value = String(maxPoints);
+        }
+
+        syncPoints(true);
+    });
+
+    syncPoints(false);
+}
+
+/* --------------------------------------------------------------------------
+   دفتر العناوين: اختيار عنوان محفوظ أو إدخال عنوان جديد في صفحة الدفع
+   -------------------------------------------------------------------------- */
+
+(() => {
+    const checkoutAddress = document.querySelector('[data-checkout-address]');
+
+    if (! checkoutAddress) {
+        return;
+    }
+
+    const manualPanel = checkoutAddress.querySelector('[data-checkout-manual]');
+    const radios = Array.from(checkoutAddress.querySelectorAll('input[name="address_id"]'));
+    const manualFields = manualPanel
+        ? Array.from(manualPanel.querySelectorAll('input, select, textarea'))
+        : [];
+
+    const sync = () => {
+        const selected = radios.find((radio) => radio.checked) || null;
+        const useManual = ! selected || selected.value === '';
+
+        if (manualPanel) {
+            manualPanel.hidden = ! useManual;
+        }
+
+        manualFields.forEach((field) => {
+            field.disabled = ! useManual;
+        });
+
+        if (! useManual && shippingSelect) {
+            shippingSelect.value = selected.dataset.addressZone || '';
+            updateCheckoutShipping();
+        }
+    };
+
+    radios.forEach((radio) => radio.addEventListener('change', sync));
+    sync();
+})();
+
+/* --------------------------------------------------------------------------
+   دفتر العناوين: فتح وإغلاق نماذج الإضافة والتعديل داخل الصفحة
+   -------------------------------------------------------------------------- */
+
+document.querySelectorAll('[data-address-form-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const target = document.getElementById(button.dataset.addressFormToggle);
+
+        if (! target) {
+            return;
+        }
+
+        document.querySelectorAll('[data-address-form]').forEach((form) => {
+            form.hidden = true;
+        });
+
+        target.hidden = false;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target
+            .querySelector('input:not([type="hidden"]):not([type="checkbox"]), select, textarea')
+            ?.focus({ preventScroll: true });
+    });
+});
+
+document.querySelectorAll('[data-address-form-close]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const form = button.closest('[data-address-form]');
+
+        if (form) {
+            form.hidden = true;
+        }
+    });
+});
 
 function bindDisclosure(toggleSelector, targetSelector, closeSelector = null) {
     document.querySelectorAll(toggleSelector).forEach((toggle) => {
@@ -449,3 +770,527 @@ function bindDisclosure(toggleSelector, targetSelector, closeSelector = null) {
         });
     }
 }
+
+/* --------------------------------------------------------------------------
+   Inline validation errors: highlight the field and focus the first error
+   -------------------------------------------------------------------------- */
+
+(() => {
+    const fieldSelector = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea';
+    const errors = Array.from(document.querySelectorAll('[data-field-error]'));
+
+    if (errors.length === 0) {
+        return;
+    }
+
+    errors.forEach((error) => {
+        const field = error.parentElement?.querySelector(fieldSelector);
+
+        if (! field) {
+            return;
+        }
+
+        field.classList.add('field-error-input');
+        field.setAttribute('aria-invalid', 'true');
+
+        field.addEventListener('input', () => {
+            field.classList.remove('field-error-input');
+            field.removeAttribute('aria-invalid');
+        }, { once: true });
+    });
+
+    const firstField = errors[0]?.parentElement?.querySelector(fieldSelector);
+
+    if (! firstField) {
+        return;
+    }
+
+    window.setTimeout(() => {
+        firstField.focus({ preventScroll: true });
+
+        const box = firstField.getBoundingClientRect();
+        const visible = box.top >= 0 && box.bottom <= window.innerHeight;
+
+        if (! visible) {
+            firstField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, 250);
+})();
+
+/* --------------------------------------------------------------------------
+   Floating toast notifications
+   -------------------------------------------------------------------------- */
+
+(() => {
+    const stack = document.querySelector('[data-toast-stack]');
+
+    if (! stack) {
+        return;
+    }
+
+    const dismiss = (toast) => {
+        if (toast.dataset.closing === '1') {
+            return;
+        }
+
+        toast.dataset.closing = '1';
+        toast.classList.add('is-hiding');
+        window.setTimeout(() => toast.remove(), 220);
+    };
+
+    stack.querySelectorAll('[data-toast]').forEach((toast) => {
+        const duration = Number.parseInt(toast.dataset.toastDuration || '7000', 10);
+        toast.style.setProperty('--toast-duration', `${duration}ms`);
+
+        window.setTimeout(() => dismiss(toast), duration);
+
+        toast.querySelector('[data-toast-close]')?.addEventListener('click', () => dismiss(toast));
+    });
+
+    const observer = new MutationObserver(() => {
+        if (! stack.querySelector('[data-toast]')) {
+            observer.disconnect();
+            stack.remove();
+        }
+    });
+
+    observer.observe(stack, { childList: true });
+})();
+
+/* --------------------------------------------------------------------------
+   تنقل سلس: شريط تقدم علوي + تحميل/عرض مسبق للصفحات
+   -------------------------------------------------------------------------- */
+
+(() => {
+    // لا داعي للمؤثرات داخل صفحة تُعرض مسبقاً في الخلفية.
+    if (document.prerendering) {
+        return;
+    }
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const connection = navigator.connection || {};
+    const saveData = Boolean(connection.saveData);
+
+    /* ---------- 1) شريط التقدم ---------- */
+    const bar = document.createElement('div');
+    bar.id = 'page-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bar);
+
+    let navigating = false;
+    let safetyTimer = 0;
+
+    function finishProgress() {
+        window.clearTimeout(safetyTimer);
+        navigating = false;
+        bar.classList.remove('is-active');
+        bar.classList.add('is-done');
+    }
+
+    function startProgress() {
+        if (navigating) {
+            return;
+        }
+
+        navigating = true;
+        bar.classList.remove('is-done');
+        bar.classList.add('is-active');
+        window.clearTimeout(safetyTimer);
+        safetyTimer = window.setTimeout(finishProgress, 12000);
+    }
+
+    window.addEventListener('load', finishProgress);
+    window.addEventListener('pageshow', finishProgress);
+
+    function isPlainClick(event) {
+        return event.button === 0
+            && ! event.metaKey
+            && ! event.ctrlKey
+            && ! event.shiftKey
+            && ! event.altKey;
+    }
+
+    function isInternalNavigation(link) {
+        if (! link || link.hasAttribute('download')) {
+            return false;
+        }
+
+        if (link.dataset.noTransition !== undefined) {
+            return false;
+        }
+
+        if (link.target && link.target !== '_self') {
+            return false;
+        }
+
+        let url;
+
+        try {
+            url = new URL(link.href, location.href);
+        } catch {
+            return false;
+        }
+
+        if (url.origin !== location.origin) {
+            return false;
+        }
+
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+            return false;
+        }
+
+        if (url.hash && url.pathname === location.pathname && url.search === location.search) {
+            return false;
+        }
+
+        return true;
+    }
+
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || ! isPlainClick(event)) {
+            return;
+        }
+
+        const link = event.target.closest?.('a[href]');
+
+        if (isInternalNavigation(link)) {
+            startProgress();
+        }
+    });
+
+    document.addEventListener('submit', (event) => {
+        if (! event.defaultPrevented) {
+            startProgress();
+        }
+    });
+
+    if (saveData || reduceMotion) {
+        return;
+    }
+
+    /* ---------- 2) عرض/تحميل مسبق ---------- */
+    function addSpeculationRules() {
+        if (document.querySelector('script[type="speculationrules"]')) {
+            return true;
+        }
+
+        if (! HTMLScriptElement.supports?.('speculationrules')) {
+            return false;
+        }
+
+        const script = document.createElement('script');
+        script.type = 'speculationrules';
+
+        // نستخدم نفس nonce الخاص بـ CSP حتى يعمل السكربت المضمّن.
+        const nonce = Array.from(document.scripts)
+            .map((element) => element.nonce)
+            .find(Boolean);
+
+        if (nonce) {
+            script.nonce = nonce;
+            script.setAttribute('nonce', nonce);
+        }
+
+        script.textContent = JSON.stringify({
+            prerender: [{
+                where: {
+                    and: [
+                        { href_matches: '/*' },
+                        { not: { href_matches: '/logout' } },
+                        { not: { href_matches: '/login' } },
+                        { not: { href_matches: '/register' } },
+                        { not: { href_matches: '/password/*' } },
+                        { not: { href_matches: '/checkout*' } },
+                        { not: { href_matches: '/admin/*' } },
+                        { not: { selector_matches: '[data-no-prerender]' } },
+                        { not: { selector_matches: 'a[target="_blank"]' } },
+                    ],
+                },
+                eagerness: 'moderate',
+            }],
+        });
+
+        try {
+            document.head.appendChild(script);
+
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    if (addSpeculationRules()) {
+        return;
+    }
+
+    // احتياطي للمتصفحات التي لا تدعم العرض المسبق: تحميل الصفحة عند مرور المؤشر.
+    const prefetched = new Set();
+    let hoverTimer = 0;
+
+    function prefetch(link) {
+        if (! isInternalNavigation(link) || prefetched.size >= 10) {
+            return;
+        }
+
+        const url = new URL(link.href, location.href);
+
+        if (url.pathname === location.pathname && url.search === location.search) {
+            return;
+        }
+
+        if (prefetched.has(url.href)) {
+            return;
+        }
+
+        const element = document.createElement('link');
+        element.rel = 'prefetch';
+        element.as = 'document';
+        element.href = url.href;
+
+        prefetched.add(url.href);
+        document.head.appendChild(element);
+    }
+
+    document.addEventListener('mouseover', (event) => {
+        const link = event.target.closest?.('a[href]');
+
+        if (! link) {
+            return;
+        }
+
+        window.clearTimeout(hoverTimer);
+        hoverTimer = window.setTimeout(() => prefetch(link), 140);
+    });
+
+    document.addEventListener('mouseout', (event) => {
+        if (event.target.closest?.('a[href]')) {
+            window.clearTimeout(hoverTimer);
+        }
+    });
+})();
+
+// ===== إعدادات البريد في لوحة الإدارة =====
+(() => {
+    const provider = document.querySelector('[data-mail-provider]');
+
+    if (provider) {
+        const smtpGroup = document.querySelector('[data-mail-group="smtp"]');
+        const resendGroup = document.querySelector('[data-mail-group="resend"]');
+        const host = document.querySelector('[name="host"]');
+        const port = document.querySelector('[name="port"]');
+        const scheme = document.querySelector('[name="scheme"]');
+
+        const syncGroups = () => {
+            const value = provider.value;
+            const isSmtp = value === 'gmail' || value === 'custom';
+
+            smtpGroup?.classList.toggle('hidden', ! isSmtp);
+            resendGroup?.classList.toggle('hidden', value !== 'resend');
+
+            if (value === 'gmail') {
+                if (host) {
+                    host.value = 'smtp.gmail.com';
+                }
+
+                if (port) {
+                    port.value = '587';
+                }
+
+                if (scheme) {
+                    scheme.value = 'tls';
+                }
+            }
+        };
+
+        provider.addEventListener('change', syncGroups);
+        syncGroups();
+    }
+
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = document.getElementById(button.dataset.passwordToggle);
+            const icon = button.querySelector('i');
+
+            if (! input) {
+                return;
+            }
+
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            icon?.classList.toggle('fa-eye', ! show);
+            icon?.classList.toggle('fa-eye-slash', show);
+        });
+    });
+
+    // واتساب: إظهار حقول المزوّد المختار فقط
+    const waProvider = document.querySelector('[data-wa-provider]');
+
+    if (waProvider) {
+        const groups = document.querySelectorAll('[data-wa-group]');
+
+        const syncWaGroups = () => {
+            groups.forEach((group) => {
+                group.classList.toggle('hidden', group.dataset.waGroup !== waProvider.value);
+            });
+        };
+
+        waProvider.addEventListener('change', syncWaGroups);
+        syncWaGroups();
+    }
+
+    // نسخ نص جاهز (مثل نص قالب Meta) إلى الحافظة مع تنبيه قصير
+    document.querySelectorAll('[data-copy-target]').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const source = document.getElementById(button.dataset.copyTarget);
+
+            if (! source) {
+                return;
+            }
+
+            const text = source.textContent ?? '';
+
+            try {
+                await navigator.clipboard.writeText(text);
+                const original = button.innerHTML;
+                button.innerHTML = '<i class="fa-solid fa-check"></i> تم النسخ';
+                window.setTimeout(() => {
+                    button.innerHTML = original;
+                }, 1800);
+            } catch (error) {
+                window.prompt('انسخ النص يدوياً:', text);
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-insert-token]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const target = document.getElementById(button.dataset.insertTarget);
+
+            if (! target) {
+                return;
+            }
+
+            const token = button.dataset.insertToken;
+            const start = target.selectionStart ?? target.value.length;
+            const end = target.selectionEnd ?? start;
+
+            target.value = target.value.slice(0, start) + token + target.value.slice(end);
+            target.focus();
+            target.selectionStart = start + token.length;
+            target.selectionEnd = start + token.length;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    });
+
+    // العروض المحدودة: عدّاد تنازلي موحّد لكل المنتجات + إرجاع السعر العادي عند الانتهاء
+    const flashCountdowns = Array.from(document.querySelectorAll('[data-flash-countdown]'));
+
+    if (flashCountdowns.length > 0) {
+        const pad = (value) => String(value).padStart(2, '0');
+        const expiredProducts = new Set();
+        let flashTimer = null;
+
+        const formatRemaining = (ms) => {
+            const total = Math.max(0, Math.floor(ms / 1000));
+            const days = Math.floor(total / 86400);
+            const hours = Math.floor((total % 86400) / 3600);
+            const minutes = Math.floor((total % 3600) / 60);
+            const seconds = total % 60;
+            const clock = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+
+            return days > 0 ? `${days} يوم ${clock}` : clock;
+        };
+
+        const revertProduct = (productId) => {
+            document.querySelectorAll('[data-flash-scope]').forEach((scope) => {
+                if ((scope.dataset.flashProductId || '') !== productId) {
+                    return;
+                }
+
+                scope.querySelectorAll('[data-flash-current-price]').forEach((node) => {
+                    if (scope.dataset.flashRegularPrice) {
+                        node.textContent = scope.dataset.flashRegularPrice;
+                    }
+                });
+
+                if (scope.dataset.flashRegularDiscount === '1') {
+                    const percent = scope.dataset.flashRegularPercent || '0';
+                    scope.querySelectorAll('[data-flash-badge]').forEach((node) => {
+                        node.textContent = `-${percent}%`;
+                    });
+                } else {
+                    scope.querySelectorAll('[data-flash-badge], [data-flash-old-price]').forEach((node) => {
+                        node.classList.add('hidden');
+                    });
+                    scope.querySelectorAll('[data-flash-current-price]').forEach((node) => {
+                        node.classList.remove('text-sheinPink');
+                        node.classList.add('text-gray-900', 'dark:text-white');
+                    });
+                }
+
+                scope.querySelectorAll('[data-flash-only]').forEach((node) => {
+                    node.classList.add('hidden');
+                });
+            });
+        };
+
+        const tickFlashSales = () => {
+            const now = Date.now();
+
+            flashCountdowns.forEach((element) => {
+                const productId = element.dataset.flashProductId || '';
+                const endsAt = Date.parse(element.dataset.flashEndsAt || '');
+
+                if (element.dataset.flashExpired === '1' || Number.isNaN(endsAt)) {
+                    return;
+                }
+
+                if (expiredProducts.has(productId)) {
+                    element.dataset.flashExpired = '1';
+                    return;
+                }
+
+                const remaining = endsAt - now;
+
+                if (remaining <= 0) {
+                    expiredProducts.add(productId);
+                    revertProduct(productId);
+                    flashCountdowns.forEach((other) => {
+                        if ((other.dataset.flashProductId || '') === productId) {
+                            other.dataset.flashExpired = '1';
+                        }
+                    });
+                    return;
+                }
+
+                const timer = element.querySelector('[data-flash-timer]');
+
+                if (timer) {
+                    timer.textContent = formatRemaining(remaining);
+                }
+            });
+
+            // إخفاء قسم «عروض محدودة» كاملاً إذا لم يبقَ فيه عرض نشط
+            document.querySelectorAll('[data-flash-section]').forEach((section) => {
+                const stillActive = Array.from(section.querySelectorAll('[data-flash-countdown]')).some(
+                    (node) => node.dataset.flashExpired !== '1'
+                );
+
+                if (! stillActive) {
+                    section.classList.add('hidden');
+                }
+            });
+
+            if (flashCountdowns.every((element) => element.dataset.flashExpired === '1')) {
+                window.clearInterval(flashTimer);
+            }
+        };
+
+        tickFlashSales();
+
+        if (flashCountdowns.some((element) => element.dataset.flashExpired !== '1')) {
+            flashTimer = window.setInterval(tickFlashSales, 1000);
+        }
+    }
+})();
+

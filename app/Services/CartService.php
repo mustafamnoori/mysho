@@ -49,35 +49,63 @@ class CartService
             return [[], []];
         }
 
-        $products = Product::whereIn('id', array_keys($cart))->get()->keyBy('id');
+        $productIds = [];
+        foreach ($cart as $key => $item) {
+            $productIds[] = (int) ($item['product_id'] ?? explode(':', (string) $key)[0]);
+        }
+
+        $products = Product::with('variants')
+            ->whereIn('id', array_unique($productIds))
+            ->get()
+            ->keyBy('id');
         $fresh = [];
 
-        foreach ($cart as $id => $item) {
+        foreach ($cart as $key => $item) {
             $name = $item['name'] ?? 'منتج';
-            $product = $products->get((int) $id);
+            $productId = (int) ($item['product_id'] ?? explode(':', (string) $key)[0]);
+            $variantId = (int) ($item['variant_id'] ?? (explode(':', (string) $key)[1] ?? 0));
+
+            $product = $products->get($productId);
 
             if (! $product) {
                 $notices[] = "تمت إزالة «{$name}» من سلتك لأنه لم يعد متوفراً.";
                 continue;
             }
 
-            if ($product->stock <= 0) {
-                $notices[] = "نفدت كمية «{$product->name}» وتمت إزالته من السلة.";
+            $variant = $variantId > 0
+                ? $product->variants->firstWhere('id', $variantId)
+                : null;
+
+            if ($variantId > 0 && ! $variant) {
+                $notices[] = "تمت إزالة «{$product->name}» من سلتك لأن الخيار المحدد لم يعد متوفراً.";
+                continue;
+            }
+
+            $stock = $variant ? (int) $variant->stock : (int) $product->stock;
+
+            if ($stock <= 0) {
+                $variantSuffix = $variant ? ' (' . $variant->label . ')' : '';
+                $notices[] = "نفدت كمية «{$product->name}{$variantSuffix}» وتمت إزالته من السلة.";
                 continue;
             }
 
             $quantity = max(1, (int) ($item['quantity'] ?? 1));
-            if ($quantity > $product->stock) {
-                $quantity = $product->stock;
+            if ($quantity > $stock) {
+                $quantity = $stock;
                 $notices[] = "تم تعديل كمية «{$product->name}» إلى {$quantity} حسب المتوفر في المخزون.";
             }
 
-            $fresh[$product->id] = [
-                'name'     => $product->name,
-                'quantity' => $quantity,
-                'price'    => (float) $product->final_price,
-                'stock'    => (int) $product->stock,
-                'image'    => is_array($product->images) ? ($product->images[0] ?? null) : null,
+            $freshKey = $variant ? $product->id . ':' . $variant->id : (string) $product->id;
+
+            $fresh[$freshKey] = [
+                'product_id'    => $product->id,
+                'variant_id'    => $variant?->id,
+                'variant_label' => $variant?->label,
+                'name'          => $product->name,
+                'quantity'      => $quantity,
+                'price'         => (float) $product->final_price,
+                'stock'         => $stock,
+                'image'         => is_array($product->images) ? ($product->images[0] ?? null) : null,
             ];
         }
 

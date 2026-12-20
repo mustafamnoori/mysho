@@ -47,7 +47,7 @@
                 <a href="{{ route('cart.index') }}" class="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center hover:text-sheinPink transition relative" title="السلة">
                     <i class="fa-solid fa-bag-shopping text-xl"></i>
                     <span id="navbar-cart-count" class="absolute top-0 left-0 bg-sheinPink text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white dark:border-sheinDark">
-                        {{ count(session('cart', [])) }}
+                        {{ array_sum(array_column(session('cart', []), 'quantity')) }}
                     </span>
                 </a>
 
@@ -62,11 +62,16 @@
                             <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
                                 <p class="text-sm font-bold truncate">{{ auth()->user()->name }}</p>
                                 <p class="text-xs text-gray-500 truncate">{{ auth()->user()->email }}</p>
+                                <p class="mt-1 text-xs font-extrabold text-amber-600 dark:text-amber-400">
+                                    <i class="fa-solid fa-coins ml-1"></i> {{ number_format((int) auth()->user()->loyalty_points) }} نقطة ولاء
+                                </p>
                             </div>
                             @if(auth()->user()->role === 'admin')
                                 <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-gauge ml-2 w-4 text-sheinPink"></i> لوحة التحكم</a>
                             @endif
+                            <a href="{{ route('loyalty.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-coins ml-2 w-4 text-amber-500"></i> نقاطي</a>
                             <a href="{{ route('customer.orders.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-box ml-2 w-4 text-sheinPink"></i> طلباتي</a>
+                            <a href="{{ route('addresses.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-location-dot ml-2 w-4 text-sheinPink"></i> عناويني</a>
                             <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-user-gear ml-2 w-4 text-sheinPink"></i> إعدادات الحساب</a>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
@@ -107,8 +112,13 @@
                     <li>
                         <a href="{{ route('products.index') }}" class="block px-4 py-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 font-semibold {{ !request('category') ? 'text-sheinPink' : 'text-gray-700 dark:text-gray-300' }}">كل المنتجات</a>
                     </li>
-                    <!-- إزالة الكاش لتفادي الأخطاء -->
-                    @foreach(\App\Models\Category::with('children')->whereNull('parent_id')->orderBy('name')->get() as $category)
+                    @php
+                        $storeCategories = $categories ?? \App\Models\Category::with('children')
+                            ->whereNull('parent_id')
+                            ->orderBy('name')
+                            ->get();
+                    @endphp
+                    @foreach($storeCategories as $category)
                         <li data-category-menu>
                             <div class="flex items-center gap-2">
                                 <a href="{{ route('products.index', ['category' => $category->id]) }}#products-grid" class="flex-grow rounded-lg px-4 py-2 font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 {{ request('category') == $category->id ? 'text-sheinPink' : 'text-gray-700 dark:text-gray-300' }}">
@@ -140,7 +150,10 @@
 
     <div>
         <div data-auth-backdrop hidden class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80]"></div>
-        <div data-auth-modal {{ $errors->any() ? '' : 'hidden' }} class="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
+        <div data-auth-modal
+             data-auth-initial-tab="{{ $errors->has('name') || $errors->has('password_confirmation') || old('name') !== null ? 'register' : 'login' }}"
+             {{ auth()->guest() && $errors->hasAny(['email', 'password', 'name', 'password_confirmation']) ? '' : 'hidden' }}
+             class="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
             <div class="bg-white dark:bg-sheinDark w-full max-w-md rounded-2xl shadow-2xl pointer-events-auto overflow-hidden border border-gray-100 dark:border-gray-800">
                 <div class="flex justify-end p-4 pb-0">
                     <button type="button" data-auth-close class="text-gray-400 hover:text-sheinPink transition w-8 h-8 rounded-full flex items-center justify-center bg-gray-50 dark:bg-gray-800" aria-label="إغلاق">
@@ -154,24 +167,18 @@
                 </div>
 
                 <div class="p-6 md:p-8 max-h-[75vh] overflow-y-auto">
-                    @if ($errors->any())
-                        <div class="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg mb-4 text-sm border border-red-100 dark:border-red-800">
-                            <ul class="list-disc list-inside">
-                                @foreach ($errors->all() as $error) <li>{{ $error }}</li> @endforeach
-                            </ul>
-                        </div>
-                    @endif
-
                     <div data-auth-panel="login">
                         <form method="POST" action="{{ route('login') }}">
                             @csrf
                             <div class="mb-4">
                                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">البريد الإلكتروني</label>
                                 <input type="email" name="email" value="{{ old('email') }}" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
+                                <x-input-error :messages="$errors->get('email')" class="mt-2" />
                             </div>
                             <div class="mb-6">
                                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">كلمة المرور</label>
                                 <input type="password" name="password" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
+                                <x-input-error :messages="$errors->get('password')" class="mt-2" />
                             </div>
                             <div class="flex items-center justify-between mb-6">
                                 <label class="flex items-center gap-2 cursor-pointer">
@@ -192,18 +199,22 @@
                             <div class="mb-4">
                                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">الاسم الكامل</label>
                                 <input type="text" name="name" value="{{ old('name') }}" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
+                                <x-input-error :messages="$errors->get('name')" class="mt-2" />
                             </div>
                             <div class="mb-4">
                                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">البريد الإلكتروني</label>
                                 <input type="email" name="email" value="{{ old('email') }}" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
+                                <x-input-error :messages="$errors->get('email')" class="mt-2" />
                             </div>
                             <div class="mb-4">
                                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">كلمة المرور</label>
                                 <input type="password" name="password" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
+                                <x-input-error :messages="$errors->get('password')" class="mt-2" />
                             </div>
                             <div class="mb-6">
                                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">تأكيد كلمة المرور</label>
                                 <input type="password" name="password_confirmation" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
+                                <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
                             </div>
                             <button type="submit" class="w-full bg-sheinPink hover:bg-red-600 text-white font-bold py-3.5 rounded-xl transition shadow-lg">إنشاء حساب</button>
                         </form>
@@ -214,22 +225,14 @@
     </div>
 
     <main class="flex-grow">
-        @if(session('success'))
-            <div class="container mx-auto px-4 mt-4">
-                <div class="bg-green-50 border border-green-200 text-green-700 p-3 rounded-lg text-sm text-center">{{ session('success') }}</div>
-            </div>
-        @endif
-        @if(session('error'))
-            <div class="container mx-auto px-4 mt-4">
-                <div class="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg text-sm text-center">{{ session('error') }}</div>
-            </div>
-        @endif
         @yield('content')
     </main>
 
     <footer class="bg-sheinLight dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 text-center p-6 mt-auto">
         <p class="text-gray-500 text-sm">&copy; {{ date('Y') }} متجري. جميع الحقوق محفوظة.</p>
     </footer>
+
+    <x-flash-messages />
 
 </body>
 </html>

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class CustomerOrderController extends Controller
@@ -19,9 +18,22 @@ class CustomerOrderController extends Controller
     public function show($id)
     {
         // تأكد أن الطلب يخص هذا العميل وليس عميلاً آخر
-        $order = Order::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
-        $order->load('items.product');
-        
+        $order = Order::with(['items.product', 'statusEvents'])
+            ->where('id', $id)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
         return view('customer.orders.show', compact('order'));
+    }
+
+    // صفحة تتبع الطلب (شريط زمني)
+    public function track($id)
+    {
+        $order = Order::with(['items.product', 'statusEvents'])
+            ->where('id', $id)
+            ->where('user_id', Auth::id())
+            ->firstOrFail();
+
+        return view('customer.orders.track', compact('order'));
     }
 }

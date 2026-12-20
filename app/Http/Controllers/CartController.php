@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Coupon;
+use App\Models\LoyaltySetting;
 use App\Models\Product;
 use App\Services\CartService;
 use Illuminate\Http\Request;
@@ -20,28 +21,44 @@ class CartController extends Controller
             'discount'   => $summary['discount'],
             'couponCode' => $summary['couponCode'],
             'finalTotal' => $summary['total'],
+            'loyaltySetting' => LoyaltySetting::current(),
         ]);
     }
 
     public function add(Request $request, Product $product)
     {
-        if ($product->stock <= 0) {
-            return redirect()->back()->with('error', 'عذراً، هذا المنتج نفد من المخزون.');
+        $product->load('variants');
+
+        $variantId = (int) $request->input('variant_id', 0);
+        $variant = $variantId > 0 ? $product->variants->firstWhere('id', $variantId) : null;
+
+        if ($product->variants->isNotEmpty() && ! $variant) {
+            return redirect()->back()->with('error', 'يرجى اختيار المقاس واللون أولاً.');
+        }
+
+        $stock = $variant ? (int) $variant->stock : (int) $product->stock;
+
+        if ($stock <= 0) {
+            return redirect()->back()->with('error', 'عذراً، هذا الخيار نفد من المخزون.');
         }
 
         $cart = session()->get('cart', []);
-        $currentQty = $cart[$product->id]['quantity'] ?? 0;
+        $key = $variant ? $product->id . ':' . $variant->id : (string) $product->id;
+        $currentQty = $cart[$key]['quantity'] ?? 0;
 
-        if ($currentQty >= $product->stock) {
-            return redirect()->back()->with('error', 'لا يمكنك إضافة أكثر من الكمية المتوفرة (' . $product->stock . ').');
+        if ($currentQty >= $stock) {
+            return redirect()->back()->with('error', 'لا يمكنك إضافة أكثر من الكمية المتوفرة (' . $stock . ').');
         }
 
-        $cart[$product->id] = [
-            'name'     => $product->name,
-            'quantity' => $currentQty + 1,
-            'price'    => (float) $product->final_price,
-            'stock'    => (int) $product->stock,
-            'image'    => is_array($product->images) ? ($product->images[0] ?? null) : null,
+        $cart[$key] = [
+            'product_id'    => $product->id,
+            'variant_id'    => $variant?->id,
+            'variant_label' => $variant?->label,
+            'name'          => $product->name,
+            'quantity'      => $currentQty + 1,
+            'price'         => (float) $product->final_price,
+            'stock'         => $stock,
+            'image'         => is_array($product->images) ? ($product->images[0] ?? null) : null,
         ];
 
         session()->put('cart', $cart);
@@ -52,30 +69,49 @@ class CartController extends Controller
     public function update(Request $request)
     {
         $data = $request->validate([
-            'id'       => 'required|integer',
+            'key'      => 'required|string',
             'quantity' => 'required|integer|min:1',
         ]);
 
         $cart = session()->get('cart', []);
+        $key = $data['key'];
 
-        if (! isset($cart[$data['id']])) {
+        if (! isset($cart[$key])) {
             return redirect()->back();
         }
 
-        $product = Product::find($data['id']);
+        $item = $cart[$key];
+        $productId = (int) ($item['product_id'] ?? explode(':', $key)[0]);
+        $variantId = (int) ($item['variant_id'] ?? (explode(':', $key)[1] ?? 0));
+
+        $product = Product::find($productId);
         if (! $product) {
-            unset($cart[$data['id']]);
+            unset($cart[$key]);
             session()->put('cart', $cart);
 
             return redirect()->back()->with('error', 'هذا المنتج لم يعد متوفراً وتمت إزالته من السلة.');
         }
 
-        $quantity = min($data['quantity'], max(1, $product->stock));
-        $cart[$data['id']]['quantity'] = $quantity;
+        $variant = $variantId > 0 ? $product->variants()->find($variantId) : null;
+
+        if ($variantId > 0 && ! $variant) {
+            unset($cart[$key]);
+            session()->put('cart', $cart);
+
+            return redirect()->back()->with('error', 'هذا الخيار لم يعد متوفراً وتمت إزالته من السلة.');
+        }
+
+        $stock = $variant ? (int) $variant->stock : (int) $product->stock;
+        $quantity = min($data['quantity'], max(1, $stock));
+
+        $cart[$key]['quantity'] = $quantity;
+        $cart[$key]['stock'] = $stock;
         session()->put('cart', $cart);
 
-        if ($data['quantity'] > $product->stock) {
-            return redirect()->back()->with('error', 'الكمية المتوفرة من هذا المنتج هي ' . $product->stock . ' فقط.');
+        if ($data['quantity'] > $stock) {
+            $label = $variant ? ' لهذا الخيار' : '';
+
+            return redirect()->back()->with('error', 'الكمية المتوفرة' . $label . ' هي ' . $stock . ' فقط.');
         }
 
         return redirect()->back()->with('success', 'تم تحديث الكمية.');
@@ -101,21 +137,21 @@ class CartController extends Controller
         $coupon = Coupon::where('code', strtoupper(trim($request->code)))->first();
 
         if (! $coupon) {
-            return redirect()->back()->with('error', 'كود الخصم غير صحيح.');
+            return redirect()->back()->withInput()->withErrors(['code' => 'كود الخصم غير صحيح.']);
         }
 
         if ($coupon->isExpired()) {
-            return redirect()->back()->with('error', 'هذا الكوبون منتهي الصلاحية.');
+            return redirect()->back()->withInput()->withErrors(['code' => 'هذا الكوبون منتهي الصلاحية.']);
         }
 
         if ($coupon->isExhausted()) {
-            return redirect()->back()->with('error', 'تم استخدام هذا الكوبون بالحد الأقصى المسموح.');
+            return redirect()->back()->withInput()->withErrors(['code' => 'تم استخدام هذا الكوبون بالحد الأقصى المسموح.']);
         }
 
         $subtotal = $cartService->summary()['subtotal'];
 
         if ($subtotal < (float) $coupon->min_order) {
-            return redirect()->back()->with('error', 'الحد الأدنى للطلب لاستخدام هذا الكوبون هو $' . $coupon->min_order);
+            return redirect()->back()->withInput()->withErrors(['code' => 'الحد الأدنى للطلب لاستخدام هذا الكوبون هو ' . number_format((float) $coupon->min_order, 0) . ' د.ع']);
         }
 
         session()->put('coupon', $coupon->code);

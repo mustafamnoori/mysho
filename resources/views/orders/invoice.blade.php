@@ -66,7 +66,12 @@
                 @foreach($order->items as $index => $item)
                     <tr class="border-b border-gray-200">
                         <td class="p-3">{{ $index + 1 }}</td>
-                        <td class="p-3 font-bold">{{ $item->product ? $item->product->name : 'منتج محذوف' }}</td>
+                        <td class="p-3 font-bold">
+                            {{ $item->product ? $item->product->name : 'منتج محذوف' }}
+                            @if($item->variant_label)
+                                <span class="mt-1 block text-xs font-normal text-gray-500">{{ $item->variant_label }}</span>
+                            @endif
+                        </td>
                         <td class="p-3">{{ number_format($item->price, 0) }} د.ع</td>
                         <td class="p-3">{{ $item->quantity }}</td>
                         <td class="p-3 font-bold">{{ number_format($item->price * $item->quantity, 0) }} د.ع</td>
@@ -80,10 +85,20 @@
                 <span>المجموع الفرعي:</span>
                 <span class="font-bold">{{ number_format($subtotal, 0) }} د.ع</span>
             </div>
-            @if($discount > 0)
+            @php
+                $couponDiscountValue = $couponDiscount ?? $discount;
+                $pointsDiscountValue = $pointsDiscount ?? (float) ($order->points_discount ?? 0);
+            @endphp
+            @if($pointsDiscountValue > 0)
+                <div class="flex justify-between text-emerald-600">
+                    <span>خصم نقاط الولاء ({{ number_format((int) $order->points_redeemed) }} نقطة):</span>
+                    <span class="font-bold">- {{ number_format($pointsDiscountValue, 0) }} د.ع</span>
+                </div>
+            @endif
+            @if($couponDiscountValue > 0)
                 <div class="flex justify-between text-green-600">
-                    <span>الخصم ({{ $order->coupon_code }}):</span>
-                    <span class="font-bold">- {{ number_format($discount, 0) }} د.ع</span>
+                    <span>الخصم{{ $order->coupon_code ? ' (' . $order->coupon_code . ')' : '' }}:</span>
+                    <span class="font-bold">- {{ number_format($couponDiscountValue, 0) }} د.ع</span>
                 </div>
             @endif
             <div class="flex justify-between text-gray-600">

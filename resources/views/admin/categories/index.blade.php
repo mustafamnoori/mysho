@@ -35,7 +35,7 @@
                             <td class="p-4 text-sm text-gray-500 dark:text-gray-400">{{ $category->slug }}</td>
                             <td class="p-4 flex gap-2">
                                 <a href="{{ route('admin.categories.edit', $category->id) }}" class="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg" title="تعديل"><i class="fa-solid fa-pen-to-square"></i></a>
-                                <form action="{{ route('admin.categories.destroy', $category->id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من الحذف؟');">
+                                <form action="{{ route('admin.categories.destroy', $category->id) }}" method="POST" data-confirm="هل أنت متأكد من الحذف؟">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-2 rounded-lg" title="حذف"><i class="fa-solid fa-trash-can"></i></button>
                                 </form>
@@ -54,7 +54,7 @@
                             <td class="p-4 text-sm text-gray-500 dark:text-gray-400">{{ $child->slug }}</td>
                             <td class="p-4 flex gap-2">
                                 <a href="{{ route('admin.categories.edit', $child->id) }}" class="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg" title="تعديل"><i class="fa-solid fa-pen-to-square"></i></a>
-                                <form action="{{ route('admin.categories.destroy', $child->id) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من الحذف؟');">
+                                <form action="{{ route('admin.categories.destroy', $child->id) }}" method="POST" data-confirm="هل أنت متأكد من الحذف؟">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-2 rounded-lg hover:bg-red-100 transition" title="حذف"><i class="fa-solid fa-trash-can"></i></button>

@@ -6,18 +6,24 @@ use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\ShippingZone;
+use App\Models\User;
 use App\Services\CartService;
+use App\Services\LoyaltyService;
+use App\Services\StoreMailer;
+use App\Services\WhatsApp\WhatsAppNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class CheckoutController extends Controller
 {
-    public function index(CartService $cartService)
+    public function index(Request $request, CartService $cartService, LoyaltyService $loyaltyService)
     {
         $summary = $cartService->summary();
 
@@ -27,6 +33,19 @@ class CheckoutController extends Controller
 
         $shippingZones = ShippingZone::where('is_active', true)->orderBy('city')->get();
 
+        $user = $request->user();
+        $loyaltySetting = $loyaltyService->settings();
+
+        $loyalty = [
+            'enabled' => $loyaltySetting->enabled(),
+            'balance' => $loyaltyService->balance($user),
+            'earn_rate' => (float) $loyaltySetting->earn_rate,
+            'point_value' => (float) $loyaltySetting->point_value,
+            'min_redeem_points' => (int) $loyaltySetting->min_redeem_points,
+            'max_redeem_percent' => (int) $loyaltySetting->max_redeem_percent,
+            'max_points' => $loyaltyService->maxRedeemablePoints($user, (float) $summary['total'], $loyaltySetting),
+        ];
+
         return view('checkout.index', [
             'cart'          => $summary['cart'],
             'notices'       => array_merge($summary['notices'], session('notices', [])),
@@ -35,21 +54,89 @@ class CheckoutController extends Controller
             'couponCode'    => $summary['couponCode'],
             'finalTotal'    => $summary['total'],
             'shippingZones' => $shippingZones,
+            'loyalty'       => $loyalty,
+            'addresses'     => $request->user()->addresses()
+                ->with('shippingZone')
+                ->orderByDesc('is_default')
+                ->orderBy('id')
+                ->get(),
         ]);
     }
 
-    public function store(Request $request, CartService $cartService)
+    public function store(Request $request, CartService $cartService, StoreMailer $mailer, WhatsAppNotifier $whatsapp, LoyaltyService $loyalty)
     {
-        $request->validate([
-            'name'             => 'required|string|max:255',
-            'phone'            => 'required|string|max:20',
-            'shipping_zone_id' => 'required|exists:shipping_zones,id',
-            'address'          => 'required|string|max:1000',
+        $usingSavedAddress = $request->filled('address_id');
+
+        $rules = [
+            'address_id'   => 'nullable|integer',
+            'save_address' => 'nullable|boolean',
+            'label'        => 'nullable|string|max:50',
+            'whatsapp_opt_in' => 'nullable|boolean',
+        ];
+
+        if (! $usingSavedAddress) {
+            $rules += [
+                'name'             => 'required|string|max:255',
+                'phone'            => 'required|string|max:20',
+                'shipping_zone_id' => 'required|exists:shipping_zones,id',
+                'address'          => 'required|string|max:1000',
+            ];
+        }
+
+        $rules['points_to_redeem'] = 'nullable|integer|min:0';
+
+        $request->validate($rules, [
+            'points_to_redeem.integer' => 'عدد النقاط المستخدمة يجب أن يكون رقماً صحيحاً.',
+            'points_to_redeem.min' => 'عدد النقاط المستخدمة لا يمكن أن يكون سالباً.',
+        ], [
+            'name'             => 'الاسم الكامل',
+            'phone'            => 'رقم الهاتف',
+            'shipping_zone_id' => 'المحافظة',
+            'address'          => 'العنوان بالتفصيل',
+            'label'            => 'اسم العنوان',
+            'points_to_redeem' => 'النقاط المستخدمة',
         ]);
 
-        $zone = ShippingZone::where('id', $request->shipping_zone_id)
-            ->where('is_active', true)
-            ->firstOrFail();
+        if ($usingSavedAddress) {
+            $address = $request->user()->addresses()
+                ->with('shippingZone')
+                ->find($request->integer('address_id'));
+
+            if (! $address) {
+                throw ValidationException::withMessages([
+                    'address_id' => 'العنوان المحدد غير موجود في دفتر عناوينك.',
+                ]);
+            }
+
+            $zone = $address->shippingZone;
+
+            if (! $zone || ! $zone->is_active) {
+                throw ValidationException::withMessages([
+                    'address_id' => 'محافظة هذا العنوان غير متاحة للتوصيل حالياً. اختر عنواناً آخر أو أدخل عنواناً جديداً.',
+                ]);
+            }
+
+            $shippingAddress = [
+                'name'    => $address->recipient_name,
+                'phone'   => $address->phone,
+                'city'    => $address->city ?: $zone->city,
+                'address' => $address->address,
+                'label'   => $address->label,
+            ];
+        } else {
+            $zone = ShippingZone::where('id', $request->shipping_zone_id)
+                ->where('is_active', true)
+                ->firstOrFail();
+
+            $shippingAddress = [
+                'name'    => $request->name,
+                'phone'   => $request->phone,
+                'city'    => $zone->city,
+                'address' => $request->address,
+            ];
+        }
+
+        $shouldSaveAddress = ! $usingSavedAddress && $request->boolean('save_address');
 
         $summary = $cartService->summary();
 
@@ -65,25 +152,50 @@ class CheckoutController extends Controller
         }
 
         $shippingCost = (float) $zone->cost;
+        $whatsappOptIn = $request->boolean('whatsapp_opt_in');
 
         try {
-            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost) {
-                $products = Product::whereIn('id', array_keys($summary['cart']))
+            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty) {
+                $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
+
+                $cartItems = $summary['cart'];
+                $productIds = collect($cartItems)->pluck('product_id')->unique()->all();
+
+                $products = Product::whereIn('id', $productIds)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                $variantIds = collect($cartItems)->pluck('variant_id')->filter()->unique()->all();
+                $variants = ProductVariant::whereIn('id', $variantIds)
                     ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
 
                 $freshSubtotal = 0.0;
 
-                foreach ($summary['cart'] as $id => $details) {
-                    $product = $products->get($id);
+                foreach ($cartItems as $key => $details) {
+                    $product = $products->get((int) $details['product_id']);
+                    $variant = ! empty($details['variant_id'])
+                        ? $variants->get((int) $details['variant_id'])
+                        : null;
 
-                    if (! $product || $product->stock < $details['quantity']) {
+                    if (! $product) {
+                        throw new RuntimeException("المنتج «{$details['name']}» لم يعد متوفراً.");
+                    }
+
+                    if (! empty($details['variant_id']) && ! $variant) {
+                        throw new RuntimeException("الخيار المحدد من «{$details['name']}» لم يعد متوفراً.");
+                    }
+
+                    $stock = $variant ? (int) $variant->stock : (int) $product->stock;
+
+                    if ($stock < $details['quantity']) {
                         throw new RuntimeException("الكمية المطلوبة من «{$details['name']}» لم تعد متوفرة.");
                     }
 
                     $details['price'] = (float) $product->final_price;
-                    $summary['cart'][$id] = $details;
+                    $cartItems[$key] = $details;
                     $freshSubtotal += $details['price'] * $details['quantity'];
                 }
 
@@ -112,37 +224,123 @@ class CheckoutController extends Controller
                     $coupon->increment('used_count');
                 }
 
-                $grandTotal = round(max(0, $freshSubtotal - $freshDiscount) + $shippingCost, 2);
+                $payableBeforePoints = round(max(0, $freshSubtotal - $freshDiscount), 2);
+                $requestedPoints = max(0, (int) $request->input('points_to_redeem', 0));
+                $pointsDiscount = 0.0;
+                $loyaltySetting = $loyalty->settings();
+
+                if ($requestedPoints > 0) {
+                    $pointValue = (float) $loyaltySetting->point_value;
+
+                    if (! $loyaltySetting->enabled()) {
+                        throw ValidationException::withMessages([
+                            'points_to_redeem' => 'نظام نقاط الولاء غير مفعّل حالياً.',
+                        ]);
+                    }
+
+                    if ($pointValue <= 0) {
+                        throw ValidationException::withMessages([
+                            'points_to_redeem' => 'إعدادات النقاط غير صالحة حالياً، يرجى المحاولة لاحقاً.',
+                        ]);
+                    }
+
+                    $minRedeem = max(1, (int) $loyaltySetting->min_redeem_points);
+
+                    if ($requestedPoints < $minRedeem) {
+                        throw ValidationException::withMessages([
+                            'points_to_redeem' => 'الحد الأدنى لاستخدام النقاط هو ' . number_format($minRedeem) . ' نقطة.',
+                        ]);
+                    }
+
+                    $currentBalance = max(0, (int) $user->loyalty_points);
+
+                    if ($requestedPoints > $currentBalance) {
+                        throw ValidationException::withMessages([
+                            'points_to_redeem' => 'رصيدك الحالي ' . number_format($currentBalance) . ' نقطة لا يكفي لاستخدام ' . number_format($requestedPoints) . ' نقطة.',
+                        ]);
+                    }
+
+                    $maxByPercent = (int) floor(
+                        ($payableBeforePoints * ((int) $loyaltySetting->max_redeem_percent) / 100) / $pointValue
+                    );
+
+                    if ($requestedPoints > $maxByPercent) {
+                        throw ValidationException::withMessages([
+                            'points_to_redeem' => 'يمكنك استخدام ' . number_format(max(0, $maxByPercent)) . ' نقطة كحد أقصى في هذا الطلب (بما لا يتجاوز ' . (int) $loyaltySetting->max_redeem_percent . '% من قيمته).',
+                        ]);
+                    }
+
+                    $pointsDiscount = min($loyalty->valueOf($requestedPoints, $loyaltySetting), $payableBeforePoints);
+                }
+
+                $earnedPoints = $loyalty->earnedFor(max(0, round($payableBeforePoints - $pointsDiscount, 2)), $loyaltySetting);
+                $grandTotal = round(max(0, $payableBeforePoints - $pointsDiscount) + $shippingCost, 2);
 
                 $order = Order::create([
-                    'user_id'          => Auth::id(),
+                    'user_id'          => $user->id,
                     'order_number'     => 'ORD-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
                     'total'            => $grandTotal,
                     'shipping_cost'    => $shippingCost,
                     'status'           => 'pending',
-                    'shipping_address' => [
-                        'name'    => $request->name,
-                        'phone'   => $request->phone,
-                        'city'    => $zone->city,
-                        'address' => $request->address,
-                    ],
+                    'shipping_address' => $shippingAddress,
                     'payment_method'   => 'Cash on Delivery',
                     'coupon_code'      => $summary['couponCode'],
+                    'whatsapp_opt_in'  => $whatsappOptIn,
+                    'points_earned'    => $earnedPoints,
+                    'points_redeemed'  => $requestedPoints,
+                    'points_discount'  => $pointsDiscount,
                 ]);
 
-                foreach ($summary['cart'] as $id => $details) {
+                $order->recordStatusEvent('pending', 'تم استلام الطلب');
+
+                if ($shouldSaveAddress) {
+                    $owner = Auth::user();
+
+                    if ($owner->addresses()->count() < 10) {
+                        $owner->addresses()->create([
+                            'label'            => filled($request->label) ? trim($request->label) : null,
+                            'recipient_name'   => $request->name,
+                            'phone'            => $request->phone,
+                            'shipping_zone_id' => $zone->id,
+                            'city'             => $zone->city,
+                            'address'          => $request->address,
+                            'is_default'       => ! $owner->addresses()->exists(),
+                        ]);
+                    }
+                }
+
+                foreach ($cartItems as $key => $details) {
+                    $product = $products->get((int) $details['product_id']);
+                    $variant = ! empty($details['variant_id'])
+                        ? $variants->get((int) $details['variant_id'])
+                        : null;
+
                     OrderItem::create([
-                        'order_id'   => $order->id,
-                        'product_id' => $id,
-                        'quantity'   => $details['quantity'],
-                        'price'      => $details['price'],
+                        'order_id'      => $order->id,
+                        'product_id'    => $product->id,
+                        'variant_id'    => $variant?->id,
+                        'variant_label' => $variant?->label,
+                        'quantity'      => $details['quantity'],
+                        'price'         => $details['price'],
                     ]);
 
-                    $products->get($id)->decrement('stock', $details['quantity']);
+                    if ($variant) {
+                        $variant->decrement('stock', $details['quantity']);
+                    }
+
+                    if ($product->stock >= $details['quantity']) {
+                        $product->decrement('stock', $details['quantity']);
+                    } elseif (! $variant) {
+                        $product->update(['stock' => 0]);
+                    }
                 }
+
+                $loyalty->awardOrder($order, $user, $earnedPoints, $requestedPoints, $user->id);
 
                 return $order;
             });
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (RuntimeException $e) {
             return redirect()->route('cart.index')->with('error', $e->getMessage());
         } catch (\Throwable $e) {
@@ -152,6 +350,13 @@ class CheckoutController extends Controller
         }
 
         session()->forget(['cart', 'coupon']);
+
+        $mailer->orderPlaced($order);
+
+        // إشعارات واتساب تُرسل بعد نجاح المعاملة فقط، ولا تُفشل الطلب عند أي خطأ.
+        $whatsapp->orderPlaced($order);
+        $whatsapp->adminNewOrder($order);
+        $whatsapp->lowStockForOrder($order);
 
         return redirect()->route('checkout.success', $order->id);
     }

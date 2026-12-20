@@ -5,7 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\ActivityLogger;
+use App\Services\LoyaltyService;
+use App\Services\StoreMailer;
+use App\Services\WhatsApp\WhatsAppNotifier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -16,12 +21,17 @@ class AdminOrderController extends Controller
     {
         $statuses = ['pending', 'paid', 'shipped', 'delivered', 'cancelled'];
         $status = in_array($request->status, $statuses, true) ? $request->status : null;
+        $unread = $request->boolean('unread');
         $search = trim((string) $request->q);
 
         $query = Order::with('user')->latest();
 
         if ($status) {
             $query->where('status', $status);
+        }
+
+        if ($unread) {
+            $query->whereNull('admin_read_at');
         }
 
         if ($search !== '') {
@@ -40,53 +50,94 @@ class AdminOrderController extends Controller
 
         // عدد الطلبات لكل حالة (للتبويبات)
         $counts = Order::selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status');
+        $unreadCount = Order::whereNull('admin_read_at')->count();
 
-        return view('admin.orders.index', compact('orders', 'counts', 'status', 'search'));
+        return view('admin.orders.index', compact('orders', 'counts', 'status', 'search', 'unread', 'unreadCount'));
     }
 
     // عرض تفاصيل طلب معين
     public function show(Order $order)
     {
-        $order->load('items.product', 'user');
+        // فتح الطلب يعني أن المدير قرأه، فيختفي مؤشر «غير مقروء».
+        $order->markAsRead();
+        $order->load('items.product', 'user', 'statusEvents');
         return view('admin.orders.show', compact('order'));
     }
 
-    // تحديث حالة الطلب
-    public function updateStatus(Request $request, Order $order)
+    // تعليم جميع الطلبات غير المقروءة كمقروءة
+    public function markAllRead()
     {
-        $request->validate([
-            'status' => 'required|in:pending,paid,shipped,delivered,cancelled'
+        $updated = Order::whereNull('admin_read_at')->update(['admin_read_at' => now()]);
+
+        if ($updated === 0) {
+            return redirect()->back()->with('success', 'لا توجد طلبات غير مقروءة حالياً.');
+        }
+
+        return redirect()->back()->with('success', 'تم تحديد ' . $updated . ' طلب كمقروء.');
+    }
+
+    // تحديث حالة الطلب
+    public function updateStatus(Request $request, Order $order, StoreMailer $mailer, WhatsAppNotifier $whatsapp, ActivityLogger $logger, LoyaltyService $loyalty)
+    {
+        $data = $request->validate([
+            'status' => 'required|in:pending,paid,shipped,delivered,cancelled',
+            'note'   => 'nullable|string|max:255',
         ]);
 
-        $newStatus = $request->status;
+        $newStatus = $data['status'];
+        $note = $data['note'] ?? null;
+        $oldStatus = $order->status;
 
         try {
-            DB::transaction(function () use ($order, $newStatus) {
+            DB::transaction(function () use ($order, $newStatus, $note, $logger, $loyalty) {
                 $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
                 $oldStatus = $order->status;
+
+                if ($oldStatus === $newStatus) {
+                    // ملاحظة إدارية دون تغيير الحالة تُضاف للسجل الزمني فقط.
+                    if ($note) {
+                        $order->recordStatusEvent($oldStatus, $note, Auth::id());
+                    }
+
+                    return;
+                }
 
                 // إلغاء الطلب يُرجع الكميات للمخزون، وإعادة تفعيله تخصمها من جديد
                 if ($oldStatus !== 'cancelled' && $newStatus === 'cancelled') {
                     $this->restoreStock($order);
                     $this->releaseCoupon($order);
+                    $loyalty->reverseOrder($order, Auth::id());
                 } elseif ($oldStatus === 'cancelled' && $newStatus !== 'cancelled') {
                     $this->deductStock($order);
                     $this->consumeCoupon($order);
+                    $loyalty->restoreOrder($order, Auth::id());
                 }
 
                 $order->update(['status' => $newStatus]);
+                $order->recordStatusEvent($newStatus, $note, Auth::id());
+
+                $logger->updated($order, ['status' => $oldStatus], $order->order_number);
             });
         } catch (RuntimeException $e) {
             return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        // بريد تغيير الحالة يُرسل بعد نجاح المعاملة فقط، وليس عند إضافة ملاحظة إدارية.
+        if ($oldStatus !== $newStatus) {
+            $order->refresh();
+            $mailer->orderStatusChanged($order, $oldStatus, $note);
+            $whatsapp->orderStatusChanged($order, $note);
         }
 
         return redirect()->back()->with('success', 'تم تحديث حالة الطلب بنجاح!');
     }
 
     // حذف طلب نهائياً
-    public function destroy(Order $order)
+    public function destroy(Order $order, ActivityLogger $logger, LoyaltyService $loyalty)
     {
-        DB::transaction(function () use ($order) {
+        $orderNumber = $order->order_number;
+
+        DB::transaction(function () use ($order, $loyalty) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $order->load('items');
 
@@ -94,11 +145,15 @@ class AdminOrderController extends Controller
             if ($order->status !== 'cancelled') {
                 $this->restoreStock($order);
                 $this->releaseCoupon($order);
+                $loyalty->reverseOrder($order, Auth::id());
             }
 
             $order->items()->delete();
+            $order->statusEvents()->delete();
             $order->delete();
         });
+
+        $logger->deleted($order, $orderNumber);
 
         return redirect()->route('admin.orders.index')
             ->with('success', 'تم حذف الطلب ' . $order->order_number . ' بنجاح.');

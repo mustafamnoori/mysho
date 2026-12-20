@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Coupon;
+use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -19,7 +20,7 @@ class AdminCouponController extends Controller
         return view('admin.coupons.create');
     }
 
-    public function store(Request $request)
+    public function store(Request $request, ActivityLogger $logger)
     {
         $request->merge(['code' => strtoupper(trim((string) $request->code))]);
 
@@ -33,7 +34,7 @@ class AdminCouponController extends Controller
             'usage_limit' => 'nullable|integer|min:1',
         ]);
 
-        Coupon::create([
+        $coupon = Coupon::create([
             'code' => $request->code,
             'discount_type' => $request->discount_type,
             'value' => $request->value,
@@ -42,12 +43,19 @@ class AdminCouponController extends Controller
             'usage_limit' => $request->usage_limit,
         ]);
 
+        $logger->created($coupon, $coupon->code);
+
         return redirect()->route('admin.coupons.index')->with('success', 'تم إضافة الكوبون بنجاح!');
     }
 
-    public function destroy(Coupon $coupon)
+    public function destroy(Coupon $coupon, ActivityLogger $logger)
     {
+        $code = $coupon->code;
+
         $coupon->delete();
+
+        $logger->deleted($coupon, $code);
+
         return redirect()->route('admin.coupons.index')->with('success', 'تم حذف الكوبون بنجاح!');
     }
 }

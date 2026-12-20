@@ -27,11 +27,12 @@
                 <!-- قائمة المنتجات -->
                 <div class="w-full lg:w-2/3">
                     <div class="bg-white dark:bg-sheinDark rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-                        @foreach($cart as $id => $details)
+                        @foreach($cart as $key => $details)
+                            @php($productId = $details['product_id'] ?? $key)
                             <div class="flex flex-col sm:flex-row items-center gap-4 p-4 md:p-6 border-b border-gray-100 dark:border-gray-800 last:border-b-0">
                                 
                                 <!-- الصورة -->
-                                <a href="{{ route('products.show', $id) }}" class="w-full sm:w-24 h-32 sm:h-24 bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden flex-shrink-0 group">
+                                <a href="{{ route('products.show', $productId) }}" class="w-full sm:w-24 h-32 sm:h-24 bg-gray-100 dark:bg-gray-800 rounded-xl overflow-hidden flex-shrink-0 group">
                                     @if(!empty($details['image']))
                                         <img src="{{ asset('storage/' . $details['image']) }}" alt="{{ $details['name'] }}" class="w-full h-full object-cover group-hover:opacity-90 transition-opacity">
                                     @else
@@ -40,9 +41,14 @@
                                 </a>
                                 
                                 <div class="flex-grow text-center sm:text-right">
-                                    <a href="{{ route('products.show', $id) }}">
-                                        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 hover:text-sheinPink transition">{{ $details['name'] }}</h3>
+                                    <a href="{{ route('products.show', $productId) }}">
+                                        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-1 hover:text-sheinPink transition">{{ $details['name'] }}</h3>
                                     </a>
+                                    @if(!empty($details['variant_label']))
+                                        <p class="mb-2 text-xs font-bold text-gray-500 dark:text-gray-400">
+                                            <i class="fa-solid fa-tag ml-1 text-sheinPink"></i> {{ $details['variant_label'] }}
+                                        </p>
+                                    @endif
                                     <p class="text-sheinPink font-extrabold text-xl mb-4">{{ number_format($details['price'], 0) }} د.ع</p>
                                     
                                     <div class="flex items-center justify-center sm:justify-start gap-4">
@@ -50,14 +56,14 @@
                                         <form action="{{ route('cart.update') }}" method="POST" class="flex items-center border border-gray-300 dark:border-gray-700 rounded-lg overflow-hidden bg-sheinLight dark:bg-gray-800">
                                             @csrf
                                             @method('PATCH')
-                                            <input type="hidden" name="id" value="{{ $id }}">
+                                            <input type="hidden" name="key" value="{{ $key }}">
                                             <input type="number" name="quantity" value="{{ $details['quantity'] }}" min="1" max="{{ $details['stock'] }}" 
-                                                   onchange="this.form.submit()"
+                                                   data-auto-submit
                                                    class="w-16 text-center py-2 bg-transparent outline-none font-bold dark:text-white focus:ring-0 border-none">
                                             <div class="px-3 py-2 text-xs text-gray-500 border-r border-gray-300 dark:border-gray-600">الكمية</div>
                                         </form>
                                         
-                                        <form action="{{ route('cart.remove', $id) }}" method="POST">
+                                        <form action="{{ route('cart.remove', $key) }}" method="POST">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="text-gray-400 hover:text-red-500 transition-colors p-2" title="حذف"><i class="fa-solid fa-trash-can text-lg"></i></button>
@@ -89,13 +95,31 @@
                                     </form>
                                 </div>
                             @else
-                                <form action="{{ route('cart.applyCoupon') }}" method="POST" class="flex gap-2">
+                                <form action="{{ route('cart.applyCoupon') }}" method="POST">
                                     @csrf
-                                    <input type="text" name="code" placeholder="كود الخصم" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 text-sm focus:ring-2 focus:ring-sheinPink outline-none uppercase font-bold">
-                                    <button type="submit" class="bg-gray-900 dark:bg-gray-700 text-white px-5 py-2 rounded-xl text-sm font-bold hover:bg-black transition">تطبيق</button>
+                                    <div class="flex gap-2">
+                                        <input type="text" name="code" value="{{ old('code') }}" placeholder="كود الخصم" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 text-sm focus:ring-2 focus:ring-sheinPink outline-none uppercase font-bold">
+                                        <button type="submit" class="bg-gray-900 dark:bg-gray-700 text-white px-5 py-2 rounded-xl text-sm font-bold hover:bg-black transition">تطبيق</button>
+                                    </div>
+                                    <x-input-error :messages="$errors->get('code')" class="mt-2" />
                                 </form>
                             @endif
                         </div>
+
+                        @auth
+                            @if(($loyaltySetting ?? null)?->enabled())
+                                <div class="mb-6 rounded-xl border border-amber-200/70 bg-amber-50/70 p-3 text-xs dark:border-amber-900/30 dark:bg-amber-900/10">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-bold text-amber-800 dark:text-amber-300"><i class="fa-solid fa-coins ml-1"></i> نقاط الولاء</span>
+                                        <span class="font-extrabold text-amber-700 dark:text-amber-300">{{ number_format((int) auth()->user()->loyalty_points) }} نقطة</span>
+                                    </div>
+                                    <p class="mt-1 leading-6 text-gray-600 dark:text-gray-400">
+                                        يمكنك استبدال نقاطك بخصم على طلبك في صفحة الدفع.
+                                        <a href="{{ route('loyalty.index') }}" class="font-bold text-sheinPink hover:underline">تفاصيل النقاط</a>
+                                    </p>
+                                </div>
+                            @endif
+                        @endauth
 
                         <div class="space-y-3 mb-6 text-sm">
                             <div class="flex justify-between text-gray-600 dark:text-gray-400">

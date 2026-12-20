@@ -14,6 +14,7 @@
             <div class="mb-6">
                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">اسم التصنيف</label>
                 <input type="text" name="name" value="{{ old('name') }}" class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" placeholder="مثال: إلكترونيات، ملابس رجالية..." required>
+                <x-input-error :messages="$errors->get('name')" class="mt-2" />
             </div>
             <div class="mb-6">
                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">التصنيف الأساسي</label>
@@ -25,10 +26,12 @@
                         </option>
                     @endforeach
                 </select>
+                <x-input-error :messages="$errors->get('parent_id')" class="mt-2" />
             </div>
             <div class="mb-6">
                 <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">صورة التصنيف</label>
                 <input type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp" class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 file:ml-4 file:border-0 file:bg-sheinPink file:px-4 file:py-2 file:font-bold file:text-white">
+                <x-input-error :messages="$errors->get('image')" class="mt-2" />
             </div>
             <button type="submit" class="w-full bg-sheinPink hover:bg-red-600 text-white font-bold py-3.5 rounded-xl transition shadow-lg text-lg">حفظ التصنيف</button>
         </form>

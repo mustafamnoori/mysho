@@ -21,9 +21,31 @@ class Category extends Model
         return $this->hasMany(Category::class, 'parent_id')->orderBy('name');
     }
 
+    // أبناء متداخلون بكل المستويات (للتصنيفات الفرعية والفرعية جداً)
+    public function childrenRecursive()
+    {
+        return $this->children()->with('childrenRecursive');
+    }
+
     // علاقة التصنيف بالمنتجات
     public function products()
     {
         return $this->hasMany(Product::class);
+    }
+
+    /**
+     * جميع معرّفات التصنيفات الفرعية (بكل المستويات) تحت هذا التصنيف.
+     */
+    public function descendantIds(): array
+    {
+        $children = $this->children()->get(['id', 'parent_id']);
+        $ids = [];
+
+        foreach ($children as $child) {
+            $ids[] = $child->id;
+            $ids = array_merge($ids, $child->descendantIds());
+        }
+
+        return $ids;
     }
 }

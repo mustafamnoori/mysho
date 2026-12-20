@@ -16,6 +16,23 @@
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
+        <!-- Phone (WhatsApp) -->
+        <div class="mt-4">
+            <x-input-label for="phone" :value="__('رقم الواتساب (اختياري)')" />
+            <x-text-input id="phone" class="block mt-1 w-full" type="tel" name="phone" :value="old('phone')" placeholder="07701234567" autocomplete="tel" dir="ltr" />
+            <x-input-error :messages="$errors->get('phone')" class="mt-2" />
+        </div>
+
+        <!-- WhatsApp consent -->
+        <div class="mt-4 flex items-start gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+            <input id="whatsapp_opt_in" type="checkbox" name="whatsapp_opt_in" value="1" @checked(old('whatsapp_opt_in', true))
+                   class="mt-1 rounded text-sheinPink focus:ring-sheinPink">
+            <label for="whatsapp_opt_in" class="text-sm leading-6 text-gray-600 dark:text-gray-300">
+                أوافق على تلقّي تحديثات الطلبات ورسالة الترحيب عبر واتساب. يمكنني إلغاء ذلك في أي وقت.
+            </label>
+        </div>
+        <x-input-error :messages="$errors->get('whatsapp_opt_in')" class="mt-2" />
+
         <!-- Password -->
         <div class="mt-4">
             <x-input-label for="password" :value="__('Password')" />

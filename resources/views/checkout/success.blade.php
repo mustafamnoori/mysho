@@ -42,6 +42,9 @@
                                 <a href="{{ $item->product ? route('products.show', $item->product->id) : '#' }}" class="text-sm font-bold text-gray-800 dark:text-gray-200 hover:text-sheinPink transition">
                                     {{ $item->product ? $item->product->name : 'منتج محذوف' }}
                                 </a>
+                                @if($item->variant_label)
+                                    <p class="text-xs font-bold text-sheinPink mt-0.5">{{ $item->variant_label }}</p>
+                                @endif
                                 <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">الكمية: {{ $item->quantity }}</p>
                             </div>
                             <div class="font-bold text-gray-800 dark:text-gray-200 text-sm">
@@ -51,13 +54,34 @@
                     @endforeach
                 </div>
 
+                @if((int) $order->points_redeemed > 0 || (float) $order->points_discount > 0)
+                    <div class="mb-4 flex flex-col gap-2 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm dark:border-emerald-900/30 dark:bg-emerald-900/10 sm:flex-row sm:items-center sm:justify-between">
+                        <span class="font-bold text-emerald-700 dark:text-emerald-400">
+                            <i class="fa-solid fa-coins ml-1"></i>
+                            تم استبدال {{ number_format((int) $order->points_redeemed) }} نقطة بخصم {{ number_format((float) $order->points_discount, 0) }} د.ع
+                        </span>
+                        <a href="{{ route('loyalty.index') }}" class="text-xs font-bold text-sheinPink hover:underline">عرض رصيد نقاطي</a>
+                    </div>
+                @endif
+
+                @if((int) $order->points_earned > 0)
+                    <div class="mb-6 flex items-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50 p-4 text-sm dark:border-amber-900/30 dark:bg-amber-900/10">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400">
+                            <i class="fa-solid fa-gift"></i>
+                        </span>
+                        <span class="font-bold text-amber-800 dark:text-amber-300">
+                            مبروك! اكتسبت <span class="text-lg font-extrabold">{{ number_format((int) $order->points_earned) }}</span> نقطة ولاء من هذا الطلب.
+                        </span>
+                    </div>
+                @endif
+
                 <div class="bg-sheinLight dark:bg-gray-800 p-4 rounded-xl flex justify-between items-center mb-8 border border-gray-100 dark:border-gray-700">
                     <span class="font-bold text-gray-800 dark:text-gray-200">الإجمالي المدفوع (عند الاستلام):</span>
                     <span class="text-2xl font-extrabold text-sheinPink">{{ number_format($order->total, 0) }} د.ع</span>
                 </div>
 
                 <div class="flex flex-col sm:flex-row gap-4">
-                    <a href="{{ route('customer.orders.show', $order->id) }}" class="flex-1 text-center bg-sheinLight dark:bg-gray-800 text-gray-900 dark:text-white font-bold py-3 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+                    <a href="{{ route('customer.orders.track', $order->id) }}" class="flex-1 text-center bg-sheinLight dark:bg-gray-800 text-gray-900 dark:text-white font-bold py-3 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 transition">
                         تتبع الطلب
                     </a>
                     <a href="{{ route('products.index') }}" class="flex-1 text-center bg-sheinPink hover:bg-red-600 text-white font-bold py-3 rounded-xl transition shadow-lg">

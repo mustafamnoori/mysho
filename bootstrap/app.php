@@ -17,6 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
+        // تطبيق إعدادات البريد المحفوظة في لوحة الإدارة على كل طلبات الويب.
+        $middleware->web(append: [
+            \App\Http\Middleware\ApplyMailSettings::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

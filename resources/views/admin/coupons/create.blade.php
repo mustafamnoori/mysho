@@ -9,41 +9,38 @@
             <a href="{{ route('admin.coupons.index') }}" class="text-gray-500 hover:text-sheinPink transition text-sm font-bold"><i class="fa-solid fa-arrow-right"></i> عودة</a>
         </div>
 
-        @if ($errors->any())
-            <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 p-4 mb-6 rounded-xl">
-                <ul class="list-disc list-inside text-sm">
-                    @foreach ($errors->all() as $error) <li>{{ $error }}</li> @endforeach
-                </ul>
-            </div>
-        @endif
-
         <form action="{{ route('admin.coupons.store') }}" method="POST">
             @csrf
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                 <div class="md:col-span-2">
                     <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">كود الخصم (بالإنجليزية)</label>
                     <input type="text" name="code" value="{{ old('code') }}" class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition uppercase" placeholder="مثال: WELCOME10" required>
+                    <x-input-error :messages="$errors->get('code')" class="mt-2" />
                 </div>
                 
                 <div>
                     <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">نوع الخصم</label>
                     <select name="discount_type" class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
-                        <option value="percent">نسبة مئوية (%)</option>
-                        <option value="fixed">مبلغ ثابت (د.ع)</option>
+                        <option value="percent" {{ old('discount_type') === 'fixed' ? '' : 'selected' }}>نسبة مئوية (%)</option>
+                        <option value="fixed" {{ old('discount_type') === 'fixed' ? 'selected' : '' }}>مبلغ ثابت (د.ع)</option>
                     </select>
+                    <x-input-error :messages="$errors->get('discount_type')" class="mt-2" />
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">قيمة الخصم</label>
                     <input type="number" step="1" name="value" value="{{ old('value') }}" class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" required>
+                    <x-input-error :messages="$errors->get('value')" class="mt-2" />
                 </div>
 
                 <div>
                     <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">أقل مبلغ للطلب (اختياري)</label>
                     <input type="number" step="1" name="min_order" value="{{ old('min_order') }}" class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition" placeholder="0">
+                    <x-input-error :messages="$errors->get('min_order')" class="mt-2" />
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">تاريخ الانتهاء (اختياري)</label>
                     <input type="date" name="expires_at" value="{{ old('expires_at') }}" class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition">
+                    <x-input-error :messages="$errors->get('expires_at')" class="mt-2" />
                 </div>
             </div>
 
