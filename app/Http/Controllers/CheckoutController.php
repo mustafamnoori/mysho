@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Coupon;
+use App\Models\GiftCard;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -10,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\ShippingZone;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\GiftCardService;
 use App\Services\LoyaltyService;
 use App\Services\ReferralService;
 use App\Services\StoreMailer;
@@ -24,7 +26,7 @@ use RuntimeException;
 
 class CheckoutController extends Controller
 {
-    public function index(Request $request, CartService $cartService, LoyaltyService $loyaltyService)
+    public function index(Request $request, CartService $cartService, LoyaltyService $loyaltyService, GiftCardService $giftCards)
     {
         $summary = $cartService->summary();
 
@@ -36,6 +38,14 @@ class CheckoutController extends Controller
 
         $user = $request->user();
         $loyaltySetting = $loyaltyService->settings();
+
+        $hadGiftCard = filled(session('gift_card_code'));
+        $giftCard = $giftCards->resolveForSession();
+        $notices = array_merge($summary['notices'], session('notices', []));
+
+        if ($hadGiftCard && ! $giftCard) {
+            $notices[] = 'تم إلغاء بطاقة الهدايا المطبقة لأنها لم تعد صالحة للاستخدام.';
+        }
 
         $loyalty = [
             'enabled' => $loyaltySetting->enabled(),
@@ -49,13 +59,14 @@ class CheckoutController extends Controller
 
         return view('checkout.index', [
             'cart'          => $summary['cart'],
-            'notices'       => array_merge($summary['notices'], session('notices', [])),
+            'notices'       => $notices,
             'total'         => $summary['subtotal'],
             'discount'      => $summary['discount'],
             'couponCode'    => $summary['couponCode'],
             'finalTotal'    => $summary['total'],
             'shippingZones' => $shippingZones,
             'loyalty'       => $loyalty,
+            'giftCard'      => $giftCard,
             'addresses'     => $request->user()->addresses()
                 ->with('shippingZone')
                 ->orderByDesc('is_default')
@@ -64,7 +75,7 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function store(Request $request, CartService $cartService, StoreMailer $mailer, WhatsAppNotifier $whatsapp, LoyaltyService $loyalty, ReferralService $referrals)
+    public function store(Request $request, CartService $cartService, StoreMailer $mailer, WhatsAppNotifier $whatsapp, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards)
     {
         $usingSavedAddress = $request->filled('address_id');
 
@@ -85,6 +96,7 @@ class CheckoutController extends Controller
         }
 
         $rules['points_to_redeem'] = 'nullable|integer|min:0';
+        $rules['gift_card_code'] = 'nullable|string|max:32';
 
         $request->validate($rules, [
             'points_to_redeem.integer' => 'عدد النقاط المستخدمة يجب أن يكون رقماً صحيحاً.',
@@ -155,8 +167,13 @@ class CheckoutController extends Controller
         $shippingCost = (float) $zone->cost;
         $whatsappOptIn = $request->boolean('whatsapp_opt_in');
 
+        $giftCardInput = $request->filled('gift_card_code')
+            ? $request->input('gift_card_code')
+            : session('gift_card_code');
+        $giftCardCode = GiftCard::normalizeCode(is_string($giftCardInput) ? $giftCardInput : null);
+
         try {
-            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty, $referrals) {
+            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty, $referrals, $giftCards, $giftCardCode) {
                 $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
 
                 $cartItems = $summary['cart'];
@@ -277,6 +294,47 @@ class CheckoutController extends Controller
                 $earnedPoints = $loyalty->earnedFor(max(0, round($payableBeforePoints - $pointsDiscount, 2)), $loyaltySetting);
                 $grandTotal = round(max(0, $payableBeforePoints - $pointsDiscount) + $shippingCost, 2);
 
+                $giftCard = null;
+                $giftCardDiscount = 0.0;
+
+                if ($giftCardCode !== '') {
+                    $giftCard = GiftCard::where('code', $giftCardCode)->lockForUpdate()->first();
+
+                    if (! $giftCard) {
+                        throw ValidationException::withMessages([
+                            'gift_card_code' => 'كود بطاقة الهدايا غير صحيح.',
+                        ]);
+                    }
+
+                    if ($giftCard->status === GiftCard::STATUS_DISABLED) {
+                        throw ValidationException::withMessages([
+                            'gift_card_code' => 'بطاقة الهدايا هذه معطّلة حالياً.',
+                        ]);
+                    }
+
+                    if ($giftCard->isExpired()) {
+                        throw ValidationException::withMessages([
+                            'gift_card_code' => 'بطاقة الهدايا هذه منتهية الصلاحية.',
+                        ]);
+                    }
+
+                    if ($giftCard->status === GiftCard::STATUS_USED || (float) $giftCard->balance <= 0.009) {
+                        throw ValidationException::withMessages([
+                            'gift_card_code' => 'رصيد بطاقة الهدايا هذه صفر.',
+                        ]);
+                    }
+
+                    $giftCardDiscount = round(min((float) $giftCard->balance, $grandTotal), 2);
+
+                    if ($giftCardDiscount <= 0) {
+                        throw ValidationException::withMessages([
+                            'gift_card_code' => 'لا يمكن استخدام بطاقة الهدايا مع طلب بهذه القيمة.',
+                        ]);
+                    }
+
+                    $grandTotal = round(max(0, $grandTotal - $giftCardDiscount), 2);
+                }
+
                 $order = Order::create([
                     'user_id'          => $user->id,
                     'order_number'     => 'ORD-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
@@ -286,6 +344,9 @@ class CheckoutController extends Controller
                     'shipping_address' => $shippingAddress,
                     'payment_method'   => 'Cash on Delivery',
                     'coupon_code'      => $summary['couponCode'],
+                    'gift_card_id'     => $giftCard?->id,
+                    'gift_card_code'   => $giftCard?->code,
+                    'gift_card_discount' => $giftCardDiscount,
                     'whatsapp_opt_in'  => $whatsappOptIn,
                     'points_earned'    => $earnedPoints,
                     'points_redeemed'  => $requestedPoints,
@@ -341,6 +402,16 @@ class CheckoutController extends Controller
                 // مكافأة الإحالة تُمنح للطرفين عند أول طلب للعميل المدعو.
                 $referrals->rewardForOrder($order, $user->id);
 
+                if ($giftCard && $giftCardDiscount > 0) {
+                    $giftCards->redeem(
+                        $giftCard,
+                        $giftCardDiscount,
+                        $order,
+                        $user->id,
+                        'استبدال بطاقة الهدايا في الطلب ' . $order->order_number
+                    );
+                }
+
                 return $order;
             });
         } catch (ValidationException $e) {
@@ -353,7 +424,7 @@ class CheckoutController extends Controller
             return back()->withInput()->with('error', 'حدث خطأ أثناء إتمام الطلب. يرجى المحاولة مرة أخرى.');
         }
 
-        session()->forget(['cart', 'coupon']);
+        session()->forget(['cart', 'coupon', 'gift_card_code']);
 
         $mailer->orderPlaced($order);
 
@@ -367,7 +438,7 @@ class CheckoutController extends Controller
 
     public function success($orderId)
     {
-        $query = Order::with('items.product');
+        $query = Order::with('items.product', 'giftCard');
 
         if (Auth::user()->role !== 'admin') {
             $query->where('user_id', Auth::id());

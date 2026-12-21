@@ -3,25 +3,36 @@
 namespace App\Http\Controllers;
 
 use App\Models\Coupon;
+use App\Models\GiftCard;
 use App\Models\LoyaltySetting;
 use App\Models\Product;
 use App\Services\CartService;
+use App\Services\GiftCardService;
 use Illuminate\Http\Request;
 
 class CartController extends Controller
 {
-    public function index(CartService $cartService)
+    public function index(CartService $cartService, GiftCardService $giftCards)
     {
         $summary = $cartService->summary();
+        $notices = $summary['notices'];
+
+        $hadGiftCard = filled(session('gift_card_code'));
+        $giftCard = $giftCards->resolveForSession();
+
+        if ($hadGiftCard && ! $giftCard) {
+            $notices[] = 'تم إلغاء بطاقة الهدايا المطبقة لأنها لم تعد صالحة للاستخدام.';
+        }
 
         return view('cart.index', [
             'cart'       => $summary['cart'],
-            'notices'    => $summary['notices'],
+            'notices'    => $notices,
             'total'      => $summary['subtotal'],
             'discount'   => $summary['discount'],
             'couponCode' => $summary['couponCode'],
             'finalTotal' => $summary['total'],
             'loyaltySetting' => LoyaltySetting::current(),
+            'giftCard'   => $giftCard,
         ]);
     }
 
@@ -165,5 +176,60 @@ class CartController extends Controller
         session()->forget('coupon');
 
         return redirect()->back()->with('success', 'تم إزالة كود الخصم.');
+    }
+
+    // تطبيق بطاقة هدايا على الطلب الحالي
+    public function applyGiftCard(Request $request)
+    {
+        $request->validate([
+            'gift_card_code' => 'required|string|max:32',
+        ], [
+            'gift_card_code.required' => 'أدخل كود بطاقة الهدايا أولاً.',
+            'gift_card_code.max' => 'كود بطاقة الهدايا طويل جداً.',
+        ], [
+            'gift_card_code' => 'كود بطاقة الهدايا',
+        ]);
+
+        $code = GiftCard::normalizeCode($request->input('gift_card_code'));
+        $card = GiftCard::where('code', $code)->first();
+
+        if (! $card) {
+            return redirect()->back()->withInput()->withErrors([
+                'gift_card_code' => 'كود بطاقة الهدايا غير صحيح.',
+            ]);
+        }
+
+        if ($card->status === GiftCard::STATUS_DISABLED) {
+            return redirect()->back()->withInput()->withErrors([
+                'gift_card_code' => 'بطاقة الهدايا هذه معطّلة حالياً.',
+            ]);
+        }
+
+        if ($card->isExpired()) {
+            return redirect()->back()->withInput()->withErrors([
+                'gift_card_code' => 'بطاقة الهدايا هذه منتهية الصلاحية.',
+            ]);
+        }
+
+        if ($card->status === GiftCard::STATUS_USED || (float) $card->balance <= 0.009) {
+            return redirect()->back()->withInput()->withErrors([
+                'gift_card_code' => 'رصيد بطاقة الهدايا هذه صفر.',
+            ]);
+        }
+
+        session()->put('gift_card_code', $card->code);
+
+        return redirect()->back()->with(
+            'success',
+            'تم تطبيق بطاقة الهدايا بنجاح! رصيدها المتاح ' . number_format((float) $card->balance, 0) . ' د.ع.'
+        );
+    }
+
+    // إزالة بطاقة الهدايا المطبقة
+    public function removeGiftCard()
+    {
+        session()->forget('gift_card_code');
+
+        return redirect()->back()->with('success', 'تمت إزالة بطاقة الهدايا من الطلب.');
     }
 }

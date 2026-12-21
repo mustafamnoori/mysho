@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Mail\GiftCardMail;
 use App\Mail\OrderPlacedMail;
 use App\Mail\OrderStatusChangedMail;
 use App\Mail\WelcomeMail;
 use App\Models\EmailTemplate;
+use App\Models\GiftCard;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Mail\Mailable;
@@ -39,6 +41,20 @@ class StoreMailer
             new OrderPlacedMail($order),
             'order-placed',
             ['order_id' => $order->id],
+        );
+    }
+
+    public function giftCard(GiftCard $giftCard): void
+    {
+        if (EmailTemplate::for('gift_card')?->is_enabled === false) {
+            return;
+        }
+
+        $this->send(
+            $giftCard->recipient_email,
+            new GiftCardMail($giftCard),
+            'gift-card',
+            ['gift_card_id' => $giftCard->id],
         );
     }
 

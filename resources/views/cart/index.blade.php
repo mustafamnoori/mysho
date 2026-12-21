@@ -106,6 +106,32 @@
                             @endif
                         </div>
 
+                        <!-- بطاقة الهدايا -->
+                        <div class="mb-6">
+                            @if(($giftCard ?? null))
+                                <div class="flex justify-between items-center bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 p-3 rounded-xl gap-2">
+                                    <div class="min-w-0">
+                                        <span class="block text-rose-700 dark:text-rose-300 font-bold text-sm"><i class="fa-solid fa-gift ml-1"></i> بطاقة هدايا</span>
+                                        <span class="block text-[11px] font-bold text-gray-600 dark:text-gray-300 truncate" dir="ltr">{{ $giftCard->code }}</span>
+                                        <span class="block text-[11px] text-gray-500 dark:text-gray-400">الرصيد المتاح: {{ number_format((float) $giftCard->balance, 0) }} د.ع</span>
+                                    </div>
+                                    <form action="{{ route('cart.removeGiftCard') }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="text-red-500 text-sm hover:underline font-bold">إزالة</button>
+                                    </form>
+                                </div>
+                            @else
+                                <form action="{{ route('cart.applyGiftCard') }}" method="POST">
+                                    @csrf
+                                    <div class="flex gap-2">
+                                        <input type="text" name="gift_card_code" value="{{ old('gift_card_code') }}" placeholder="كود بطاقة الهدايا" dir="ltr" class="w-full bg-sheinLight dark:bg-gray-800 border-none rounded-xl p-3 text-sm focus:ring-2 focus:ring-sheinPink outline-none uppercase font-bold">
+                                        <button type="submit" class="bg-gray-900 dark:bg-gray-700 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-black transition">تطبيق</button>
+                                    </div>
+                                    <x-input-error :messages="$errors->get('gift_card_code')" class="mt-2" />
+                                </form>
+                            @endif
+                        </div>
+
                         @auth
                             @if(($loyaltySetting ?? null)?->enabled())
                                 <div class="mb-6 rounded-xl border border-amber-200/70 bg-amber-50/70 p-3 text-xs dark:border-amber-900/30 dark:bg-amber-900/10">

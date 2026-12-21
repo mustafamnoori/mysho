@@ -1,0 +1,276 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\GiftCard;
+use App\Models\GiftCardSetting;
+use App\Models\GiftCardTransaction;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+
+/**
+ * بطاقات الهدايا:
+ * - يشتري العميل رصيداً بكود فريد ويُرسل نسخة للبريد إلى المستلم (أو لنفسه).
+ * - يُستبدل الرصيد كخصم عند إتمام الطلب، ويبقى المتبقي في البطاقة.
+ * - إلغاء الطلب يعيد الرصيد للبطاقة، وإعادة تفعيله تخصمه مجدداً إن توفر.
+ */
+class GiftCardService
+{
+    public function settings(): GiftCardSetting
+    {
+        return GiftCardSetting::current();
+    }
+
+    public function enabled(): bool
+    {
+        return $this->settings()->enabled();
+    }
+
+    /**
+     * البطاقة المطبقة في جلسة العميل إن كانت لا تزال قابلة للاستخدام.
+     */
+    public function resolveForSession(): ?GiftCard
+    {
+        $code = GiftCard::normalizeCode(session('gift_card_code'));
+
+        if ($code === '') {
+            return null;
+        }
+
+        $card = GiftCard::where('code', $code)->first();
+
+        if (! $card || ! $card->isUsable()) {
+            session()->forget('gift_card_code');
+
+            return null;
+        }
+
+        return $card;
+    }
+
+    /**
+     * إصدار بطاقة هدايا جديدة للعميل مع تسجيل حركة الإصدار.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function issue(User $buyer, array $data): GiftCard
+    {
+        $amount = round((float) $data['amount'], 2);
+        $isSelf = ($data['send_to'] ?? 'gift') === 'self';
+
+        $recipientEmail = $isSelf
+            ? strtolower(trim((string) $buyer->email))
+            : strtolower(trim((string) $data['recipient_email']));
+
+        $recipientName = $isSelf
+            ? (string) $buyer->name
+            : trim((string) $data['recipient_name']);
+
+        $recipientUser = $isSelf
+            ? $buyer
+            : User::whereRaw('LOWER(email) = ?', [$recipientEmail])->first();
+
+        $senderName = trim((string) ($data['sender_name'] ?? ''));
+        $senderName = $senderName !== '' ? $senderName : (string) $buyer->name;
+
+        $message = trim((string) ($data['message'] ?? ''));
+        $message = $message !== '' ? $message : null;
+
+        $expiryDays = max(0, (int) $this->settings()->expiry_days);
+        $expiresAt = $expiryDays > 0 ? now()->addDays($expiryDays)->endOfDay() : null;
+
+        $card = GiftCard::create([
+            'code' => GiftCard::generateCode(),
+            'initial_balance' => $amount,
+            'balance' => $amount,
+            'status' => GiftCard::STATUS_ACTIVE,
+            'purchaser_id' => $buyer->id,
+            'recipient_user_id' => $recipientUser?->id,
+            'recipient_name' => $recipientName,
+            'recipient_email' => $recipientEmail,
+            'sender_name' => $senderName,
+            'message' => $message,
+            'expires_at' => $expiresAt,
+        ]);
+
+        $card->transactions()->create([
+            'user_id' => $buyer->id,
+            'type' => 'purchase',
+            'amount' => $amount,
+            'balance_after' => $amount,
+            'description' => $isSelf
+                ? 'إصدار بطاقة هدايا للاستخدام الشخصي'
+                : 'إصدار بطاقة هدايا وإرسالها إلى ' . $recipientName,
+            'created_by' => $buyer->id,
+        ]);
+
+        return $card;
+    }
+
+    /**
+     * خصم مبلغ من رصيد بطاقة (يُفترض أن الصف مقفل داخل معاملة).
+     * يعيد المبلغ المخصوم فعلياً.
+     */
+    public function redeem(GiftCard $card, float $amount, ?Order $order = null, ?int $userId = null, ?string $description = null): float
+    {
+        $available = round((float) $card->balance, 2);
+        $used = round(min(max(0.0, $amount), $available), 2);
+
+        if ($used <= 0) {
+            return 0.0;
+        }
+
+        $newBalance = round(max(0, $available - $used), 2);
+        $card->balance = $newBalance;
+
+        if ($newBalance <= 0.009) {
+            $card->balance = 0;
+            $card->status = GiftCard::STATUS_USED;
+            $card->redeemed_at = now();
+        }
+
+        $card->save();
+
+        $card->transactions()->create([
+            'order_id' => $order?->id,
+            'user_id' => $userId,
+            'type' => 'redeem',
+            'amount' => -1 * $used,
+            'balance_after' => (float) $card->balance,
+            'description' => $description
+                ?: ($order ? 'استبدال بطاقة الهدايا في الطلب ' . $order->order_number : 'استبدال بطاقة الهدايا'),
+            'created_by' => null,
+        ]);
+
+        return $used;
+    }
+
+    /**
+     * إعادة الرصيد المستخدم في طلب ملغي/محذوف إلى البطاقة (مرة واحدة فقط).
+     */
+    public function reverseForOrder(Order $order, ?int $actorId = null): void
+    {
+        if (! $order->gift_card_id || (float) $order->gift_card_discount <= 0) {
+            return;
+        }
+
+        $card = GiftCard::whereKey($order->gift_card_id)->lockForUpdate()->first();
+
+        if (! $card) {
+            Log::warning('Gift card missing while reversing order ' . $order->order_number, [
+                'order_id' => $order->id,
+                'gift_card_id' => $order->gift_card_id,
+            ]);
+
+            return;
+        }
+
+        $netUsed = $this->netUsedByOrder($card, $order);
+
+        if ($netUsed <= 0) {
+            return;
+        }
+
+        $room = max(0.0, round((float) $card->initial_balance - (float) $card->balance, 2));
+        $refund = round(min($netUsed, $room), 2);
+
+        if ($refund <= 0) {
+            return;
+        }
+
+        $newBalance = round((float) $card->balance + $refund, 2);
+        $card->balance = $newBalance;
+
+        if ($card->status === GiftCard::STATUS_USED && $newBalance > 0) {
+            $card->status = GiftCard::STATUS_ACTIVE;
+            $card->redeemed_at = null;
+        }
+
+        $card->save();
+
+        $card->transactions()->create([
+            'order_id' => $order->id,
+            'user_id' => $actorId,
+            'type' => 'refund',
+            'amount' => $refund,
+            'balance_after' => $newBalance,
+            'description' => 'استرجاع رصيد بطاقة الهدايا بعد إلغاء الطلب ' . $order->order_number,
+            'created_by' => $actorId,
+        ]);
+    }
+
+    /**
+     * إعادة خصم رصيد البطاقة عند إعادة تفعيل طلب ملغي.
+     */
+    public function restoreForOrder(Order $order, ?int $actorId = null): void
+    {
+        if (! $order->gift_card_id || (float) $order->gift_card_discount <= 0) {
+            return;
+        }
+
+        $card = GiftCard::whereKey($order->gift_card_id)->lockForUpdate()->first();
+
+        if (! $card) {
+            throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن بطاقة الهدايا المرتبطة لم تعد موجودة.');
+        }
+
+        // إذا كان الخصم ما زال مخصوماً فعلاً فلا حاجة لإعادة الخصم.
+        if ($this->netUsedByOrder($card, $order) > 0.009) {
+            return;
+        }
+
+        if ($card->status === GiftCard::STATUS_DISABLED) {
+            throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن بطاقة الهدايا المرتبطة معطّلة.');
+        }
+
+        if ($card->isExpired()) {
+            throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن بطاقة الهدايا المرتبطة منتهية الصلاحية.');
+        }
+
+        $amount = round((float) $order->gift_card_discount, 2);
+
+        if ((float) $card->balance + 0.009 < $amount) {
+            throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن رصيد بطاقة الهدايا لم يعد كافياً لتغطية الخصم السابق.');
+        }
+
+        $newBalance = round(max(0, (float) $card->balance - $amount), 2);
+        $card->balance = $newBalance;
+
+        if ($newBalance <= 0.009) {
+            $card->balance = 0;
+            $card->status = GiftCard::STATUS_USED;
+            $card->redeemed_at = now();
+        } else {
+            $card->status = GiftCard::STATUS_ACTIVE;
+            $card->redeemed_at = null;
+        }
+
+        $card->save();
+
+        $card->transactions()->create([
+            'order_id' => $order->id,
+            'user_id' => $actorId,
+            'type' => 'redeem',
+            'amount' => -1 * $amount,
+            'balance_after' => (float) $card->balance,
+            'description' => 'إعادة خصم بطاقة الهدايا بعد إعادة تفعيل الطلب ' . $order->order_number,
+            'created_by' => $actorId,
+        ]);
+    }
+
+    /**
+     * صافي المبلغ المستخدم من البطاقة في هذا الطلب (بعد خصم أي استرجاعات سابقة).
+     */
+    private function netUsedByOrder(GiftCard $card, Order $order): float
+    {
+        $sum = (float) GiftCardTransaction::query()
+            ->where('gift_card_id', $card->id)
+            ->where('order_id', $order->id)
+            ->whereIn('type', ['redeem', 'refund'])
+            ->sum('amount');
+
+        return round(-1 * $sum, 2);
+    }
+}

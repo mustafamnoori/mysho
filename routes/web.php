@@ -12,10 +12,12 @@ use App\Http\Controllers\AdminBannerController;
 use App\Http\Controllers\AdminCategoryController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminEmailTemplatesController;
+use App\Http\Controllers\AdminGiftCardController;
 use App\Http\Controllers\AdminLoyaltyController;
 use App\Http\Controllers\AdminMailSettingsController;
 use App\Http\Controllers\AdminReferralController;
 use App\Http\Controllers\CustomerOrderController;
+use App\Http\Controllers\GiftCardController;
 use App\Http\Controllers\AdminCouponController;
 use App\Http\Controllers\AdminShippingController;
 use App\Http\Controllers\AdminWhatsAppController;
@@ -50,6 +52,8 @@ Route::patch('/cart/update', [CartController::class, 'update'])->name('cart.upda
 Route::delete('/cart/remove/{id}', [CartController::class, 'remove'])->name('cart.remove');
 Route::post('/cart/apply-coupon', [CartController::class, 'applyCoupon'])->middleware('throttle:15,1')->name('cart.applyCoupon');
 Route::post('/cart/remove-coupon', [CartController::class, 'removeCoupon'])->name('cart.removeCoupon');
+Route::post('/cart/apply-gift-card', [CartController::class, 'applyGiftCard'])->middleware('throttle:15,1')->name('cart.applyGiftCard');
+Route::post('/cart/remove-gift-card', [CartController::class, 'removeGiftCard'])->name('cart.removeGiftCard');
 
 Route::middleware('auth')->group(function () {
     // مسارات المفضلة
@@ -76,6 +80,10 @@ Route::middleware('auth')->group(function () {
 
     // برنامج الإحالة: رابط العميل الخاص ومتابعة الإحالات
     Route::get('/my-referrals', [ReferralController::class, 'index'])->name('referrals.index');
+
+    // بطاقات الهدايا: شراء رصيد وإرساله كهدية ومتابعة البطاقات
+    Route::get('/my-gift-cards', [GiftCardController::class, 'index'])->name('gift-cards.index');
+    Route::post('/my-gift-cards', [GiftCardController::class, 'store'])->middleware('throttle:15,1')->name('gift-cards.store');
 
     // دفتر العناوين
     Route::get('/addresses', [AddressController::class, 'index'])->name('addresses.index');
@@ -151,6 +159,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/referrals', [AdminReferralController::class, 'index'])->name('referrals.index');
         Route::put('/referrals/settings', [AdminReferralController::class, 'updateSettings'])->name('referrals.settings.update');
         Route::delete('/referrals/settings', [AdminReferralController::class, 'resetSettings'])->name('referrals.settings.reset');
+
+        // بطاقات الهدايا: الإعدادات ومتابعة البطاقات والأرصدة
+        Route::get('/gift-cards', [AdminGiftCardController::class, 'index'])->name('gift-cards.index');
+        Route::put('/gift-cards/settings', [AdminGiftCardController::class, 'updateSettings'])->name('gift-cards.settings.update');
+        Route::delete('/gift-cards/settings', [AdminGiftCardController::class, 'resetSettings'])->name('gift-cards.settings.reset');
+        Route::patch('/gift-cards/{giftCard}/toggle', [AdminGiftCardController::class, 'toggleStatus'])->name('gift-cards.toggle');
+        Route::post('/gift-cards/{giftCard}/adjust', [AdminGiftCardController::class, 'adjustBalance'])->name('gift-cards.adjust');
 
         // مسارات أسعار التوصيل حسب المحافظة
         Route::get('/shipping', [AdminShippingController::class, 'index'])->name('shipping.index');

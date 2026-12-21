@@ -88,11 +88,18 @@
             @php
                 $couponDiscountValue = $couponDiscount ?? $discount;
                 $pointsDiscountValue = $pointsDiscount ?? (float) ($order->points_discount ?? 0);
+                $giftCardDiscountValue = $giftCardDiscount ?? (float) ($order->gift_card_discount ?? 0);
             @endphp
             @if($pointsDiscountValue > 0)
                 <div class="flex justify-between text-emerald-600">
                     <span>خصم نقاط الولاء ({{ number_format((int) $order->points_redeemed) }} نقطة):</span>
                     <span class="font-bold">- {{ number_format($pointsDiscountValue, 0) }} د.ع</span>
+                </div>
+            @endif
+            @if($giftCardDiscountValue > 0)
+                <div class="flex justify-between text-rose-600">
+                    <span>خصم بطاقة الهدايا{{ $order->gift_card_code ? ' (' . $order->gift_card_code . ')' : '' }}:</span>
+                    <span class="font-bold">- {{ number_format($giftCardDiscountValue, 0) }} د.ع</span>
                 </div>
             @endif
             @if($couponDiscountValue > 0)

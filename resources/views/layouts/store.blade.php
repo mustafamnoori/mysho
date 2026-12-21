@@ -12,7 +12,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     
 </head>
-<body data-checkout-base-total="{{ isset($finalTotal) ? (float) $finalTotal : 0 }}" class="modern-store-main bg-white dark:bg-sheinDark font-sans text-gray-800 dark:text-gray-200 flex flex-col min-h-screen transition-colors duration-300">
+<body data-checkout-base-total="{{ isset($finalTotal) ? (float) $finalTotal : 0 }}" data-gift-card-balance="{{ isset($giftCard) && $giftCard ? (float) $giftCard->balance : 0 }}" class="modern-store-main bg-white dark:bg-sheinDark font-sans text-gray-800 dark:text-gray-200 flex flex-col min-h-screen transition-colors duration-300">
 
     <nav class="modern-store-nav sticky top-0 z-50 border-b shadow-[0_2px_20px_rgba(15,23,42,0.04)]">
         <div class="container mx-auto px-3 py-2.5 sm:px-4 flex justify-between items-center gap-2 sm:gap-4">
@@ -71,6 +71,7 @@
                             @endif
                             <a href="{{ route('loyalty.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-coins ml-2 w-4 text-amber-500"></i> نقاطي</a>
                             <a href="{{ route('referrals.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-user-plus ml-2 w-4 text-sheinPink"></i> دعوة الأصدقاء</a>
+                            <a href="{{ route('gift-cards.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-gift ml-2 w-4 text-sheinPink"></i> بطاقات الهدايا</a>
                             <a href="{{ route('customer.orders.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-box ml-2 w-4 text-sheinPink"></i> طلباتي</a>
                             <a href="{{ route('addresses.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-location-dot ml-2 w-4 text-sheinPink"></i> عناويني</a>
                             <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-user-gear ml-2 w-4 text-sheinPink"></i> إعدادات الحساب</a>

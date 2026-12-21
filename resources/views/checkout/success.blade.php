@@ -64,6 +64,21 @@
                     </div>
                 @endif
 
+                @if((float) $order->gift_card_discount > 0)
+                    <div class="mb-4 flex flex-col gap-2 rounded-xl border border-rose-100 bg-rose-50 p-4 text-sm dark:border-rose-900/30 dark:bg-rose-900/10 sm:flex-row sm:items-center sm:justify-between">
+                        <span class="font-bold text-rose-700 dark:text-rose-300">
+                            <i class="fa-solid fa-gift ml-1"></i>
+                            تم خصم {{ number_format((float) $order->gift_card_discount, 0) }} د.ع باستخدام بطاقة الهدايا
+                            <span class="font-mono" dir="ltr">{{ $order->gift_card_code }}</span>
+                        </span>
+                        @if($order->giftCard)
+                            <span class="text-xs font-bold text-gray-600 dark:text-gray-300">
+                                الرصيد المتبقي بالبطاقة: {{ number_format((float) $order->giftCard->balance, 0) }} د.ع
+                            </span>
+                        @endif
+                    </div>
+                @endif
+
                 @if((int) $order->points_earned > 0)
                     <div class="mb-6 flex items-center gap-3 rounded-xl border border-amber-200/80 bg-amber-50 p-4 text-sm dark:border-amber-900/30 dark:bg-amber-900/10">
                         <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400">

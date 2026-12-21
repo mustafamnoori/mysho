@@ -86,6 +86,18 @@ class User extends Authenticatable
         return $this->belongsTo(User::class, 'referred_by');
     }
 
+    // بطاقات الهدايا التي اشتراها هذا العميل
+    public function giftCardsPurchased()
+    {
+        return $this->hasMany(GiftCard::class, 'purchaser_id');
+    }
+
+    // بطاقات الهدايا التي وصلته من آخرين
+    public function giftCardsReceived()
+    {
+        return $this->hasMany(GiftCard::class, 'recipient_user_id');
+    }
+
     // علاقة المستخدم بطلباته
     public function orders()
     {

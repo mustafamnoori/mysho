@@ -78,6 +78,24 @@ class EmailTemplate extends Model
                 ],
             ],
 
+            'gift_card' => [
+                'label' => 'بطاقة هدايا',
+                'group' => 'بطاقات الهدايا',
+                'can_disable' => true,
+                'placeholders' => ['name', 'sender_name', 'code', 'amount', 'message', 'expires_at', 'store_name'],
+                'defaults' => [
+                    'subject' => '🎁 بطاقة هدايا لك من {{sender_name}} | {{store_name}}',
+                    'heading' => 'وصلتك بطاقة هدايا من {{sender_name}} 🎁',
+                    'intro' => 'مرحباً {{name}}، أرسل إليك {{sender_name}} بطاقة هدايا بقيمة {{amount}} من {{store_name}}.',
+                    'body' => "استخدم الكود التالي عند إتمام الطلب في خانة بطاقة الهدايا:\n{{code}}\nصالحة حتى: {{expires_at}}\nالرسالة: {{message}}",
+                    'cta_label' => 'ابدأ التسوق الآن',
+                    'footer_note' => 'يمكن استخدام البطاقة أكثر من مرة حتى نفاد رصيدها، ولا يمكن استبدالها نقداً.',
+                    'show_items' => false,
+                    'show_address' => false,
+                    'is_enabled' => true,
+                ],
+            ],
+
             'order_placed' => [
                 'label' => 'تأكيد الطلب',
                 'group' => 'الطلبات',

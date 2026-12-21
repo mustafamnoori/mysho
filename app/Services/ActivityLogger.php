@@ -40,6 +40,11 @@ class ActivityLogger
         'shipping_cost',
         'min_order',
         'points_discount',
+        'initial_balance',
+        'balance',
+        'gift_card_discount',
+        'min_amount',
+        'max_amount',
     ];
 
     public function created(Model $subject, ?string $label = null): ?ActivityLog

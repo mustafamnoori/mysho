@@ -45,6 +45,8 @@ class ActivityLog extends Model
             'whatsapp_template' => ['class' => WhatsAppTemplate::class, 'label' => 'قالب واتساب', 'icon' => 'fa-message'],
             'loyalty_settings' => ['class' => LoyaltySetting::class, 'label' => 'إعدادات الولاء', 'icon' => 'fa-gift'],
             'referral_settings' => ['class' => ReferralSetting::class, 'label' => 'إعدادات الإحالة', 'icon' => 'fa-share-nodes'],
+            'gift_card_settings' => ['class' => GiftCardSetting::class, 'label' => 'إعدادات بطاقات الهدايا', 'icon' => 'fa-gift'],
+            'gift_card' => ['class' => GiftCard::class, 'label' => 'بطاقة هدايا', 'icon' => 'fa-credit-card'],
             'user' => ['class' => User::class, 'label' => 'عميل', 'icon' => 'fa-user'],
         ];
     }
@@ -142,6 +144,18 @@ class ActivityLog extends Model
             'max_redeem_percent' => 'أقصى نسبة خصم بالنقاط',
             'referrer_points' => 'مكافأة صاحب الدعوة',
             'referred_points' => 'مكافأة العميل المدعو',
+            'initial_balance' => 'الرصيد الأصلي',
+            'balance' => 'الرصيد المتبقي',
+            'gift_card_code' => 'كود بطاقة الهدايا',
+            'gift_card_discount' => 'خصم بطاقة الهدايا',
+            'sender_name' => 'اسم المرسل',
+            'recipient_name' => 'اسم المستلم',
+            'recipient_email' => 'بريد المستلم',
+            'message' => 'رسالة الهدية',
+            'redeemed_at' => 'تاريخ الاستخدام الكامل',
+            'min_amount' => 'الحد الأدنى للبطاقة',
+            'max_amount' => 'الحد الأقصى للبطاقة',
+            'expiry_days' => 'صلاحية البطاقة (أيام)',
         ];
     }
 
@@ -211,6 +225,8 @@ class ActivityLog extends Model
             'whatsapp_template' => 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
             'loyalty_settings' => 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
             'referral_settings' => 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
+            'gift_card_settings' => 'bg-pink-50 text-pink-600 dark:bg-pink-900/30 dark:text-pink-400',
+            'gift_card' => 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
             'user' => 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
             default => 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
         };

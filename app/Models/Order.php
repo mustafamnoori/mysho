@@ -22,6 +22,9 @@ class Order extends Model
         'shipping_address',
         'payment_method',
         'coupon_code',
+        'gift_card_id',
+        'gift_card_code',
+        'gift_card_discount',
         'whatsapp_opt_in',
         'points_earned',
         'points_redeemed',
@@ -32,6 +35,7 @@ class Order extends Model
         'points_earned' => 0,
         'points_redeemed' => 0,
         'points_discount' => 0,
+        'gift_card_discount' => 0,
     ];
 
     protected $casts = [
@@ -41,6 +45,8 @@ class Order extends Model
         'points_earned' => 'integer',
         'points_redeemed' => 'integer',
         'points_discount' => 'float',
+        'gift_card_id' => 'integer',
+        'gift_card_discount' => 'float',
     ];
 
     public static function statusLabels(): array
@@ -112,6 +118,11 @@ class Order extends Model
     public function loyaltyTransactions()
     {
         return $this->hasMany(LoyaltyTransaction::class);
+    }
+
+    public function giftCard()
+    {
+        return $this->belongsTo(GiftCard::class);
     }
 
     /**

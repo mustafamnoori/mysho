@@ -6,6 +6,7 @@ use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\ActivityLogger;
+use App\Services\GiftCardService;
 use App\Services\LoyaltyService;
 use App\Services\ReferralService;
 use App\Services\StoreMailer;
@@ -78,7 +79,7 @@ class AdminOrderController extends Controller
     }
 
     // تحديث حالة الطلب
-    public function updateStatus(Request $request, Order $order, StoreMailer $mailer, WhatsAppNotifier $whatsapp, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals)
+    public function updateStatus(Request $request, Order $order, StoreMailer $mailer, WhatsAppNotifier $whatsapp, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards)
     {
         $data = $request->validate([
             'status' => 'required|in:pending,paid,shipped,delivered,cancelled',
@@ -90,7 +91,7 @@ class AdminOrderController extends Controller
         $oldStatus = $order->status;
 
         try {
-            DB::transaction(function () use ($order, $newStatus, $note, $logger, $loyalty, $referrals) {
+            DB::transaction(function () use ($order, $newStatus, $note, $logger, $loyalty, $referrals, $giftCards) {
                 $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
                 $oldStatus = $order->status;
 
@@ -109,11 +110,13 @@ class AdminOrderController extends Controller
                     $this->releaseCoupon($order);
                     $loyalty->reverseOrder($order, Auth::id());
                     $referrals->reverseForOrder($order, Auth::id());
+                    $giftCards->reverseForOrder($order, Auth::id());
                 } elseif ($oldStatus === 'cancelled' && $newStatus !== 'cancelled') {
                     $this->deductStock($order);
                     $this->consumeCoupon($order);
                     $loyalty->restoreOrder($order, Auth::id());
                     $referrals->restoreForOrder($order, Auth::id());
+                    $giftCards->restoreForOrder($order, Auth::id());
                 }
 
                 $order->update(['status' => $newStatus]);
@@ -136,11 +139,11 @@ class AdminOrderController extends Controller
     }
 
     // حذف طلب نهائياً
-    public function destroy(Order $order, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals)
+    public function destroy(Order $order, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards)
     {
         $orderNumber = $order->order_number;
 
-        DB::transaction(function () use ($order, $loyalty, $referrals) {
+        DB::transaction(function () use ($order, $loyalty, $referrals, $giftCards) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $order->load('items');
 
@@ -150,6 +153,7 @@ class AdminOrderController extends Controller
                 $this->releaseCoupon($order);
                 $loyalty->reverseOrder($order, Auth::id());
                 $referrals->reverseForOrder($order, Auth::id());
+                $giftCards->reverseForOrder($order, Auth::id());
             }
 
             $order->items()->delete();

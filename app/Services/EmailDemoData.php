@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Mail\GiftCardMail;
 use App\Mail\OrderPlacedMail;
 use App\Mail\OrderStatusChangedMail;
 use App\Mail\PasswordResetMail;
 use App\Mail\WelcomeMail;
 use App\Models\EmailTemplate;
+use App\Models\GiftCard;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -61,6 +63,26 @@ class EmailDemoData
         return $order;
     }
 
+    public static function giftCard(): GiftCard
+    {
+        $card = new GiftCard([
+            'code' => 'GC-DEMO-7K9M-2XQ4',
+            'initial_balance' => 50000,
+            'balance' => 50000,
+            'status' => GiftCard::STATUS_ACTIVE,
+            'recipient_name' => 'عميل تجريبي',
+            'recipient_email' => 'demo@example.com',
+            'sender_name' => 'صديق تجريبي',
+            'message' => 'كل عام وأنت بخير! أتمنى أن تنال إعجابك هذه الهدية.',
+            'expires_at' => now()->addYear(),
+        ]);
+        $card->id = 2001;
+        $card->created_at = now()->subHour();
+        $card->updated_at = now();
+
+        return $card;
+    }
+
     public static function mailable(string $key): ?Mailable
     {
         if (! isset(EmailTemplate::definitions()[$key])) {
@@ -69,6 +91,10 @@ class EmailDemoData
 
         if ($key === 'welcome') {
             return new WelcomeMail(static::user());
+        }
+
+        if ($key === 'gift_card') {
+            return new GiftCardMail(static::giftCard());
         }
 
         if ($key === 'order_placed') {

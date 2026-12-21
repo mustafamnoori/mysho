@@ -549,6 +549,9 @@ const shippingSelect = document.getElementById('shipping_zone_select');
 const shippingDisplay = document.getElementById('shipping_cost_display');
 const grandTotalDisplay = document.getElementById('grand_total_display');
 const checkoutBaseTotal = Number(document.body.dataset.checkoutBaseTotal || 0);
+const giftCardBalance = Number(document.body.dataset.giftCardBalance || 0);
+const giftCardDiscountRow = document.querySelector('[data-gift-card-discount-row]');
+const giftCardDiscountDisplay = document.querySelector('[data-gift-card-discount-display]');
 const pointsWidget = document.querySelector('[data-points-widget]');
 let checkoutPointsDiscount = 0;
 
@@ -576,15 +579,23 @@ function renderCheckoutTotals() {
     }
 
     const cost = currentShippingCost();
+    const afterPoints = Math.max(0, checkoutBaseTotal - checkoutPointsDiscount);
+    const beforeGiftCard = cost === null ? afterPoints : afterPoints + cost;
+    const giftCardDiscount = Math.min(giftCardBalance, beforeGiftCard);
 
-    if (cost === null) {
-        shippingDisplay.textContent = 'اختر المحافظة';
-        grandTotalDisplay.textContent = formatIQD(Math.max(0, checkoutBaseTotal - checkoutPointsDiscount));
-        return;
+    if (giftCardDiscountRow) {
+        giftCardDiscountRow.hidden = giftCardDiscount <= 0;
     }
 
-    shippingDisplay.textContent = cost === 0 ? 'مجاني' : formatIQD(cost);
-    grandTotalDisplay.textContent = formatIQD(Math.max(0, checkoutBaseTotal - checkoutPointsDiscount) + cost);
+    if (giftCardDiscountDisplay) {
+        giftCardDiscountDisplay.textContent = `- ${formatIQD(giftCardDiscount)}`;
+    }
+
+    shippingDisplay.textContent = cost === null
+        ? 'اختر المحافظة'
+        : (cost === 0 ? 'مجاني' : formatIQD(cost));
+
+    grandTotalDisplay.textContent = formatIQD(Math.max(0, beforeGiftCard - giftCardDiscount));
 }
 
 function updateCheckoutShipping() {
@@ -1292,5 +1303,37 @@ function bindDisclosure(toggleSelector, targetSelector, closeSelector = null) {
             flashTimer = window.setInterval(tickFlashSales, 1000);
         }
     }
+})();
+
+/* --------------------------------------------------------------------------
+   بطاقات الهدايا: إظهار حقول المستلم فقط عند اختيار الإرسال كهدية
+   -------------------------------------------------------------------------- */
+
+(() => {
+    const form = document.querySelector('[data-gift-card-form]');
+
+    if (! form) {
+        return;
+    }
+
+    const modeSelect = form.querySelector('[data-gift-card-send-to]');
+    const recipientFields = Array.from(form.querySelectorAll('[data-gift-card-recipient]'));
+
+    if (! modeSelect || recipientFields.length === 0) {
+        return;
+    }
+
+    const syncGiftRecipient = () => {
+        const isGift = modeSelect.value === 'gift';
+
+        recipientFields.forEach((field) => {
+            const wrapper = field.closest('[data-gift-card-recipient-field]') || field;
+            wrapper.hidden = ! isGift;
+            field.required = isGift;
+        });
+    };
+
+    modeSelect.addEventListener('change', syncGiftRecipient);
+    syncGiftRecipient();
 })();
 

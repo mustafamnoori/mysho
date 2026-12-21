@@ -12,6 +12,11 @@
             : 0.0;
         $initialGrandTotal = round(max(0, (float) $finalTotal - $initialPointsDiscount), 2);
         $initialEstimatedEarn = (int) floor(max(0, round((float) $finalTotal - $initialPointsDiscount, 2)) / 1000 * (float) $loyalty['earn_rate']);
+        $giftCardApplied = $giftCard ?? null;
+        $initialGiftCardDiscount = $giftCardApplied
+            ? round(min((float) $giftCardApplied->balance, $initialGrandTotal), 2)
+            : 0.0;
+        $initialGrandTotal = round(max(0, $initialGrandTotal - $initialGiftCardDiscount), 2);
         $earnRateText = rtrim(rtrim(number_format((float) $loyalty['earn_rate'], 2, '.', ''), '0'), '.');
         $pointValueText = rtrim(rtrim(number_format((float) $loyalty['point_value'], 2, '.', ''), '0'), '.');
     @endphp
@@ -212,6 +217,38 @@
                             </div>
                         @endif
 
+                        @if($giftCardApplied)
+                            <div class="mb-6 rounded-xl border border-rose-200/80 bg-rose-50/70 p-4 dark:border-rose-900/30 dark:bg-rose-900/10">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 class="text-sm font-bold text-rose-800 dark:text-rose-300"><i class="fa-solid fa-gift ml-1"></i> بطاقة الهدايا</h3>
+                                    <form action="{{ route('cart.removeGiftCard') }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="text-xs font-bold text-red-500 hover:underline">إزالة البطاقة</button>
+                                    </form>
+                                </div>
+                                <p class="mt-2 font-mono text-sm font-extrabold tracking-wider text-gray-900 dark:text-white" dir="ltr">{{ $giftCardApplied->code }}</p>
+                                <p class="mt-1 text-xs leading-6 text-gray-600 dark:text-gray-400">
+                                    الرصيد المتاح: <strong class="text-rose-700 dark:text-rose-300">{{ number_format((float) $giftCardApplied->balance, 0) }} د.ع</strong>.
+                                    يُخصم من إجمالي الطلب بعد النقاط والشحن، ويبقى أي رصيد متبقٍ للطلبات القادمة.
+                                </p>
+                                <x-input-error :messages="$errors->get('gift_card_code')" class="mt-2" />
+                            </div>
+                        @else
+                            <div class="mb-6 rounded-xl border border-gray-100 bg-sheinLight/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
+                                <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200"><i class="fa-solid fa-gift ml-1 text-sheinPink"></i> بطاقة الهدايا</h3>
+                                <form action="{{ route('cart.applyGiftCard') }}" method="POST" class="mt-3">
+                                    @csrf
+                                    <div class="flex gap-2">
+                                        <input type="text" name="gift_card_code" value="{{ old('gift_card_code') }}" placeholder="GC-XXXX-XXXX-XXXX" dir="ltr"
+                                               class="w-full rounded-xl border-2 {{ $errors->has('gift_card_code') ? 'border-red-500' : 'border-transparent' }} bg-white p-3 text-sm font-bold uppercase outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
+                                        <button type="submit" class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-black dark:bg-gray-700 dark:hover:bg-gray-600">تطبيق</button>
+                                    </div>
+                                    <x-input-error :messages="$errors->get('gift_card_code')" class="mt-2" />
+                                </form>
+                                <p class="mt-2 text-[11px] leading-5 text-gray-500 dark:text-gray-400">أدخل كود بطاقة هدايا لاستخدام رصيدها كخصم على هذا الطلب.</p>
+                            </div>
+                        @endif
+
                         <button type="submit" class="w-full bg-sheinPink hover:bg-red-600 text-white text-lg font-bold py-4 rounded-xl transition shadow-lg flex justify-center items-center gap-2">
                             <i class="fa-solid fa-shield-check"></i> تأكيد الطلب النهائي
                         </button>
@@ -264,6 +301,13 @@
                             <div class="flex justify-between text-emerald-600 dark:text-emerald-400" data-points-discount-row @if($initialPointsDiscount <= 0) hidden @endif>
                                 <span>خصم النقاط (<span data-points-used-label>{{ $initialPoints }}</span> نقطة)</span>
                                 <span class="font-bold" data-points-discount-display>- {{ number_format($initialPointsDiscount, 0) }} د.ع</span>
+                            </div>
+                        @endif
+
+                        @if($giftCardApplied)
+                            <div class="flex justify-between text-rose-600 dark:text-rose-400" data-gift-card-discount-row @if($initialGiftCardDiscount <= 0) hidden @endif>
+                                <span>بطاقة الهدايا (<span dir="ltr">{{ $giftCardApplied->code }}</span>)</span>
+                                <span class="font-bold" data-gift-card-discount-display>- {{ number_format($initialGiftCardDiscount, 0) }} د.ع</span>
                             </div>
                         @endif
 

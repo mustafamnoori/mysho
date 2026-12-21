@@ -21,8 +21,10 @@ class OrderInvoiceController extends Controller
         $shipping = (float) ($order->shipping_cost ?? 0);
         $discount = max(0, round(($subtotal + $shipping) - (float) $order->total, 2));
         $pointsDiscount = min($discount, max(0, round((float) ($order->points_discount ?? 0), 2)));
-        $couponDiscount = max(0, round($discount - $pointsDiscount, 2));
+        $remaining = max(0, round($discount - $pointsDiscount, 2));
+        $giftCardDiscount = min($remaining, max(0, round((float) ($order->gift_card_discount ?? 0), 2)));
+        $couponDiscount = max(0, round($remaining - $giftCardDiscount, 2));
 
-        return view('orders.invoice', compact('order', 'subtotal', 'shipping', 'discount', 'pointsDiscount', 'couponDiscount'));
+        return view('orders.invoice', compact('order', 'subtotal', 'shipping', 'discount', 'pointsDiscount', 'couponDiscount', 'giftCardDiscount'));
     }
 }

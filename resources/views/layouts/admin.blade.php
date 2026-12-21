@@ -71,6 +71,9 @@
             <a href="{{ route('admin.referrals.index') }}" class="modern-admin-link {{ request()->routeIs('admin.referrals.*') ? 'active' : '' }}">
                 <i class="fa-solid fa-user-plus w-5 text-center"></i> برنامج الإحالة
             </a>
+            <a href="{{ route('admin.gift-cards.index') }}" class="modern-admin-link {{ request()->routeIs('admin.gift-cards.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-gift w-5 text-center"></i> بطاقات الهدايا
+            </a>
             <a href="{{ route('admin.shipping.index') }}" class="modern-admin-link {{ request()->routeIs('admin.shipping.*') ? 'active' : '' }}">
                 <i class="fa-solid fa-truck-fast w-5 text-center"></i> أسعار التوصيل
             </a>
