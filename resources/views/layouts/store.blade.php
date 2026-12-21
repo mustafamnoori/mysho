@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'متجري | أحدث صيحات الموضة')</title>
+    @php
+        $seoFallbackTitle = trim((string) $__env->yieldContent('title'));
+    @endphp
+    <x-seo-meta :seo="$seo ?? null" :fallback-title="$seoFallbackTitle" />
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

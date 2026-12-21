@@ -15,6 +15,7 @@ class Product extends Model
         'flash_sale_price', 'flash_sale_ends_at',
         'stock', 'category_id', 'images', 'attributes', 'rating', 'is_featured',
         'low_stock_notified_at',
+        'meta_title', 'meta_description', 'meta_keywords',
     ];
 
     // تحويل الحقول تلقائياً

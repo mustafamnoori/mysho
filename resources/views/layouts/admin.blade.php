@@ -3,7 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'لوحة تحكم المتجر')</title>
+    @php
+        $seoFallbackTitle = trim((string) $__env->yieldContent('title'));
+        if ($seoFallbackTitle === '') {
+            $seoFallbackTitle = 'لوحة تحكم المتجر';
+        }
+    @endphp
+    <x-seo-meta :seo="$seo ?? null" :fallback-title="$seoFallbackTitle" />
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,6 +82,9 @@
             </a>
             <a href="{{ route('admin.shipping.index') }}" class="modern-admin-link {{ request()->routeIs('admin.shipping.*') ? 'active' : '' }}">
                 <i class="fa-solid fa-truck-fast w-5 text-center"></i> أسعار التوصيل
+            </a>
+            <a href="{{ route('admin.settings.seo') }}" class="modern-admin-link {{ request()->routeIs('admin.settings.seo*') ? 'active' : '' }}">
+                <i class="fa-solid fa-magnifying-glass-chart w-5 text-center"></i> تحسين محركات البحث
             </a>
             <a href="{{ route('admin.settings.mail') }}" class="modern-admin-link {{ request()->routeIs('admin.settings.mail*') || request()->routeIs('admin.settings.whatsapp*') ? 'active' : '' }}">
                 <i class="fa-solid fa-bell w-5 text-center"></i> إعدادات الإشعارات

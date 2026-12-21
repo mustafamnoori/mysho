@@ -106,6 +106,38 @@
                     </div>
                     <x-input-error :messages="$errors->get('new_variants')" class="mt-2" />
                 </div>
+
+                <div class="md:col-span-2 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                    <h3 class="text-sm font-bold text-gray-700 dark:text-gray-300">تحسين محركات البحث (SEO)</h3>
+                    <p class="mb-4 mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        حقول اختيارية لوسوم Meta وSchema.org. إذا تُركت فارغة يُشتق العنوان من اسم المنتج، والوصف من وصف المنتج، والكلمات المفتاحية من الاسم والتصنيف.
+                    </p>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="meta_title" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">عنوان محرك البحث (Meta Title)</label>
+                            <input id="meta_title" type="text" name="meta_title" maxlength="255" value="{{ old('meta_title') }}"
+                                   placeholder="مثال: قميص قطني صيفي | متجري"
+                                   class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition">
+                            <p class="mt-1 text-[11px] text-gray-400">يفضّل ألا يتجاوز 60 حرفاً.</p>
+                            <x-input-error :messages="$errors->get('meta_title')" class="mt-2" />
+                        </div>
+                        <div>
+                            <label for="meta_description" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">وصف محرك البحث (Meta Description)</label>
+                            <textarea id="meta_description" name="meta_description" rows="3" maxlength="500"
+                                      placeholder="وصف مختصر وجاذب يظهر في نتائج البحث..."
+                                      class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 text-sm leading-6 focus:ring-2 focus:ring-sheinPink outline-none transition">{{ old('meta_description') }}</textarea>
+                            <p class="mt-1 text-[11px] text-gray-400">يفضّل أن يكون بين 140 و160 حرفاً.</p>
+                            <x-input-error :messages="$errors->get('meta_description')" class="mt-2" />
+                        </div>
+                        <div>
+                            <label for="meta_keywords" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">الكلمات المفتاحية (Meta Keywords)</label>
+                            <input id="meta_keywords" type="text" name="meta_keywords" maxlength="500" value="{{ old('meta_keywords') }}"
+                                   placeholder="قميص, ملابس صيفية, قطن"
+                                   class="w-full bg-sheinLight dark:bg-gray-900 border-none rounded-xl p-3 focus:ring-2 focus:ring-sheinPink outline-none transition">
+                            <x-input-error :messages="$errors->get('meta_keywords')" class="mt-2" />
+                        </div>
+                    </div>
+                </div>
             </div>
             <button type="submit" class="w-full bg-sheinPink hover:bg-red-600 text-white font-bold py-3.5 rounded-xl transition shadow-lg text-lg">حفظ المنتج</button>
         </form>

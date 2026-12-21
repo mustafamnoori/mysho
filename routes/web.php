@@ -16,6 +16,7 @@ use App\Http\Controllers\AdminGiftCardController;
 use App\Http\Controllers\AdminLoyaltyController;
 use App\Http\Controllers\AdminMailSettingsController;
 use App\Http\Controllers\AdminReferralController;
+use App\Http\Controllers\AdminSeoController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\GiftCardController;
 use App\Http\Controllers\AdminCouponController;
@@ -169,6 +170,11 @@ Route::middleware('auth')->group(function () {
 
         // مسارات أسعار التوصيل حسب المحافظة
         Route::get('/shipping', [AdminShippingController::class, 'index'])->name('shipping.index');
+
+        // تحسين محركات البحث (SEO): الإعدادات العامة والوصف وصورة المشاركة
+        Route::get('/settings/seo', [AdminSeoController::class, 'index'])->name('settings.seo');
+        Route::put('/settings/seo', [AdminSeoController::class, 'update'])->name('settings.seo.update');
+        Route::delete('/settings/seo', [AdminSeoController::class, 'reset'])->name('settings.seo.reset');
 
         // البريد الإلكتروني: إعدادات الإرسال والقوالب
         Route::get('/settings/mail', [AdminMailSettingsController::class, 'index'])->name('settings.mail');

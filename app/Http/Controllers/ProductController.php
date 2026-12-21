@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\ActivityLogger;
+use App\Services\SeoService;
 use App\Services\WhatsApp\WhatsAppNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -134,6 +135,13 @@ class ProductController extends Controller
             ->orderBy('color')
             ->pluck('color');
 
+        $seo = app(SeoService::class)->forProductsIndex(
+            $request,
+            $currentCategory,
+            $isHome,
+            $products,
+        );
+
         return view('products.index', compact(
             'products',
             'banners',
@@ -145,6 +153,7 @@ class ProductController extends Controller
             'sizes',
             'colors',
             'isHome',
+            'seo',
         ));
     }
 
@@ -185,6 +194,13 @@ class ProductController extends Controller
         $averageRating = round((float) ($reviews->avg('rating') ?? 0), 1);
         $ratingCount = $reviews->count();
 
+        $seo = app(SeoService::class)->forProduct(
+            $product,
+            $averageRating,
+            $ratingCount,
+            $reviews,
+        );
+
         return view('products.show', compact(
             'product',
             'relatedProducts',
@@ -193,6 +209,7 @@ class ProductController extends Controller
             'averageRating',
             'ratingCount',
             'recentlyViewed',
+            'seo',
         ));
     }
 
@@ -247,7 +264,7 @@ class ProductController extends Controller
 
     public function store(Request $request, WhatsAppNotifier $whatsapp, ActivityLogger $logger)
     {
-        $request->validate($this->rules());
+        $request->validate($this->rules(), $this->messages(), $this->attributes());
 
         $imagePaths = [];
         if ($request->hasFile('images')) {
@@ -270,6 +287,9 @@ class ProductController extends Controller
             'category_id' => $request->category_id,
             'images'      => count($imagePaths) > 0 ? $imagePaths : null,
             'is_featured' => $request->boolean('is_featured'),
+            'meta_title'       => $this->metaValue($request->input('meta_title')),
+            'meta_description' => $this->metaValue($request->input('meta_description')),
+            'meta_keywords'    => $this->metaValue($request->input('meta_keywords')),
         ]);
 
         $this->createVariants($product, $request->input('new_variants', []));
@@ -300,7 +320,7 @@ class ProductController extends Controller
             'variants.*.stock'  => 'nullable|integer|min:0',
             'remove_variants'   => 'nullable|array',
             'remove_variants.*' => 'integer',
-        ]);
+        ], $this->messages(), $this->attributes());
 
         $images = $product->images ?? [];
 
@@ -332,6 +352,9 @@ class ProductController extends Controller
             'category_id' => $request->category_id,
             'images'      => count($images) > 0 ? $images : null,
             'is_featured' => $request->boolean('is_featured'),
+            'meta_title'       => $this->metaValue($request->input('meta_title')),
+            'meta_description' => $this->metaValue($request->input('meta_description')),
+            'meta_keywords'    => $this->metaValue($request->input('meta_keywords')),
         ]);
 
         $this->updateVariants(
@@ -421,7 +444,48 @@ class ProductController extends Controller
             'new_variants.*.size'  => 'nullable|string|max:50',
             'new_variants.*.color' => 'nullable|string|max:50',
             'new_variants.*.stock' => 'nullable|integer|min:0',
+            'meta_title'       => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
+            'meta_keywords'    => 'nullable|string|max:500',
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function messages(): array
+    {
+        return [
+            'meta_title.string'       => 'عنوان محرك البحث يجب أن يكون نصاً.',
+            'meta_title.max'          => 'عنوان محرك البحث يجب ألا يتجاوز 255 حرفاً.',
+            'meta_description.string' => 'وصف محرك البحث يجب أن يكون نصاً.',
+            'meta_description.max'    => 'وصف محرك البحث يجب ألا يتجاوز 500 حرف.',
+            'meta_keywords.string'    => 'الكلمات المفتاحية يجب أن تكون نصاً.',
+            'meta_keywords.max'       => 'الكلمات المفتاحية يجب ألا تتجاوز 500 حرف.',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function attributes(): array
+    {
+        return [
+            'meta_title'       => 'عنوان محرك البحث',
+            'meta_description' => 'وصف محرك البحث',
+            'meta_keywords'    => 'الكلمات المفتاحية',
+        ];
+    }
+
+    private function metaValue(mixed $value): ?string
+    {
+        if (! is_string($value) && ! is_numeric($value)) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return $value !== '' ? $value : null;
     }
 
     /**
