@@ -21,6 +21,8 @@ class ReferralController extends Controller
         $referrer = $referrals->findByCode($code);
 
         if (! $referrer) {
+            $request->session()->forget('referral_code');
+
             return redirect()->route('register')
                 ->with('error', 'رابط الإحالة غير صالح. يمكنك التسجيل بشكل عادي.');
         }

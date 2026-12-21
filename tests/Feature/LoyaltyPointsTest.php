@@ -498,7 +498,7 @@ test('negative loyalty balance shows a clear warning instead of a redeemable amo
 
 test('admin loyalty validation errors keep old input and open the matching adjustment form', function () {
     $admin = loyaltyAdmin();
-    $customer = User::factory()->create(['loyalty_points' => 100]);
+    $customer = User::factory()->create(['loyalty_points' => 200]);
     $other = User::factory()->create(['loyalty_points' => 100]);
 
     $response = $this->actingAs($admin)
