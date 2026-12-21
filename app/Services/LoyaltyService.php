@@ -267,7 +267,7 @@ class LoyaltyService
     {
         return (int) LoyaltyTransaction::query()
             ->when($user, fn ($q) => $q->where('user_id', $user->id))
-            ->whereIn('type', ['earn', 'reverse'])
+            ->whereIn('type', ['earn', 'reverse', 'referral'])
             ->sum('points');
     }
 

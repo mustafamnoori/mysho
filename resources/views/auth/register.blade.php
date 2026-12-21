@@ -2,6 +2,22 @@
     <form method="POST" action="{{ route('register') }}">
         @csrf
 
+        @if(! empty($referrer))
+            <div class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200">
+                <p class="font-bold">
+                    <i class="fa-solid fa-user-plus ml-1"></i>
+                    تمت دعوتك إلى متجري بواسطة {{ $referrer->name }}!
+                </p>
+                @if($referralSettings?->enabled())
+                    <p class="mt-1 text-xs leading-6">
+                        سجّل الآن واحصل على <strong>{{ number_format((int) $referralSettings->referred_points) }} نقطة</strong> مكافأة
+                        بعد أول طلب، ويحصل داعيك على <strong>{{ number_format((int) $referralSettings->referrer_points) }} نقطة</strong>.
+                    </p>
+                @endif
+            </div>
+            <input type="hidden" name="referral_code" value="{{ $referrer->referral_code }}">
+        @endif
+
         <!-- Name -->
         <div>
             <x-input-label for="name" :value="__('Name')" />

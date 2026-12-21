@@ -11,6 +11,7 @@ use App\Models\ShippingZone;
 use App\Models\User;
 use App\Services\CartService;
 use App\Services\LoyaltyService;
+use App\Services\ReferralService;
 use App\Services\StoreMailer;
 use App\Services\WhatsApp\WhatsAppNotifier;
 use Illuminate\Http\Request;
@@ -63,7 +64,7 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function store(Request $request, CartService $cartService, StoreMailer $mailer, WhatsAppNotifier $whatsapp, LoyaltyService $loyalty)
+    public function store(Request $request, CartService $cartService, StoreMailer $mailer, WhatsAppNotifier $whatsapp, LoyaltyService $loyalty, ReferralService $referrals)
     {
         $usingSavedAddress = $request->filled('address_id');
 
@@ -155,7 +156,7 @@ class CheckoutController extends Controller
         $whatsappOptIn = $request->boolean('whatsapp_opt_in');
 
         try {
-            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty) {
+            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty, $referrals) {
                 $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
 
                 $cartItems = $summary['cart'];
@@ -336,6 +337,9 @@ class CheckoutController extends Controller
                 }
 
                 $loyalty->awardOrder($order, $user, $earnedPoints, $requestedPoints, $user->id);
+
+                // مكافأة الإحالة تُمنح للطرفين عند أول طلب للعميل المدعو.
+                $referrals->rewardForOrder($order, $user->id);
 
                 return $order;
             });

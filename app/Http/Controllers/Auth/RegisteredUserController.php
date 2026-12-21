@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\WhatsAppSetting;
+use App\Services\ReferralService;
 use App\Services\StoreMailer;
 use App\Services\WhatsApp\PhoneNormalizer;
 use App\Services\WhatsApp\WhatsAppNotifier;
@@ -22,9 +23,22 @@ class RegisteredUserController extends Controller
     /**
      * Display the registration view.
      */
-    public function create(): View
+    public function create(Request $request, ReferralService $referrals): View
     {
-        return view('auth.register');
+        $code = $request->filled('ref')
+            ? (string) $request->query('ref')
+            : (string) $request->session()->get('referral_code');
+
+        $referrer = $referrals->findByCode($code);
+
+        if ($referrer && $request->filled('ref')) {
+            $request->session()->put('referral_code', $referrer->referral_code);
+        }
+
+        return view('auth.register', [
+            'referrer' => $referrer,
+            'referralSettings' => $referrals->settings(),
+        ]);
     }
 
     /**
@@ -36,18 +50,21 @@ class RegisteredUserController extends Controller
         Request $request,
         StoreMailer $mailer,
         WhatsAppNotifier $whatsapp,
+        ReferralService $referrals,
     ): RedirectResponse {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'phone' => ['nullable', 'string', 'max:20'],
             'whatsapp_opt_in' => ['nullable', 'boolean'],
+            'referral_code' => ['nullable', 'string', 'max:20'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ], [], [
             'name' => 'الاسم',
             'email' => 'البريد الإلكتروني',
             'phone' => 'رقم الواتساب',
             'whatsapp_opt_in' => 'الموافقة على رسائل واتساب',
+            'referral_code' => 'كود الإحالة',
             'password' => 'كلمة المرور',
         ]);
 
@@ -79,6 +96,13 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($data['password']),
         ]);
 
+        $referralCode = filled($data['referral_code'] ?? null)
+            ? $data['referral_code']
+            : $request->session()->get('referral_code');
+
+        $referral = $referrals->attach($user, $referralCode);
+        $request->session()->forget('referral_code');
+
         event(new Registered($user));
 
         Auth::login($user);
@@ -88,6 +112,18 @@ class RegisteredUserController extends Controller
         // رسالة الترحيب عبر واتساب لا تُفشل التسجيل أبداً.
         $whatsapp->welcome($user);
 
-        return redirect(route('products.index', absolute: false));
+        $redirect = redirect(route('products.index', absolute: false));
+
+        if ($referral) {
+            $referral->loadMissing('referrer');
+
+            $redirect->with(
+                'success',
+                'مرحباً بك! تم ربط دعوتك من ' . ($referral->referrer?->name ?? 'صديقك')
+                . '. نفّذ أول طلب لتحصل أنت وداعيك على نقاط المكافأة.'
+            );
+        }
+
+        return $redirect;
     }
 }

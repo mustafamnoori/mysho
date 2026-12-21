@@ -44,6 +44,7 @@ class ActivityLog extends Model
             'email_template' => ['class' => EmailTemplate::class, 'label' => 'قالب بريد', 'icon' => 'fa-file-lines'],
             'whatsapp_template' => ['class' => WhatsAppTemplate::class, 'label' => 'قالب واتساب', 'icon' => 'fa-message'],
             'loyalty_settings' => ['class' => LoyaltySetting::class, 'label' => 'إعدادات الولاء', 'icon' => 'fa-gift'],
+            'referral_settings' => ['class' => ReferralSetting::class, 'label' => 'إعدادات الإحالة', 'icon' => 'fa-share-nodes'],
             'user' => ['class' => User::class, 'label' => 'عميل', 'icon' => 'fa-user'],
         ];
     }
@@ -139,6 +140,8 @@ class ActivityLog extends Model
             'point_value' => 'قيمة النقطة',
             'min_redeem_points' => 'الحد الأدنى لاستخدام النقاط',
             'max_redeem_percent' => 'أقصى نسبة خصم بالنقاط',
+            'referrer_points' => 'مكافأة صاحب الدعوة',
+            'referred_points' => 'مكافأة العميل المدعو',
         ];
     }
 
@@ -207,6 +210,7 @@ class ActivityLog extends Model
             'email_template' => 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400',
             'whatsapp_template' => 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
             'loyalty_settings' => 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+            'referral_settings' => 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
             'user' => 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
             default => 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
         };

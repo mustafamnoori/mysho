@@ -70,6 +70,7 @@
                                 <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-gauge ml-2 w-4 text-sheinPink"></i> لوحة التحكم</a>
                             @endif
                             <a href="{{ route('loyalty.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-coins ml-2 w-4 text-amber-500"></i> نقاطي</a>
+                            <a href="{{ route('referrals.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-user-plus ml-2 w-4 text-sheinPink"></i> دعوة الأصدقاء</a>
                             <a href="{{ route('customer.orders.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-box ml-2 w-4 text-sheinPink"></i> طلباتي</a>
                             <a href="{{ route('addresses.index') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-location-dot ml-2 w-4 text-sheinPink"></i> عناويني</a>
                             <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"><i class="fa-solid fa-user-gear ml-2 w-4 text-sheinPink"></i> إعدادات الحساب</a>

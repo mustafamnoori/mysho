@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
@@ -38,12 +39,51 @@ class User extends Authenticatable
             'whatsapp_opt_in_at' => 'datetime',
             'password' => 'hashed',
             'loyalty_points' => 'integer',
+            'referred_by' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if (! filled($user->referral_code)) {
+                $user->referral_code = static::generateReferralCode();
+            }
+        });
+    }
+
+    /**
+     * توليد كود إحالة فريد من 8 أحرف كبيرة/أرقام.
+     */
+    public static function generateReferralCode(): string
+    {
+        do {
+            $code = Str::upper(Str::random(8));
+        } while (static::query()->where('referral_code', $code)->exists());
+
+        return $code;
     }
 
     public function loyaltyTransactions()
     {
         return $this->hasMany(LoyaltyTransaction::class);
+    }
+
+    // الإحالات التي دعا إليها هذا العميل
+    public function referralsMade()
+    {
+        return $this->hasMany(Referral::class, 'referrer_id');
+    }
+
+    // الإحالة التي وصل بها هذا العميل (إن وُجدت)
+    public function referralReceived()
+    {
+        return $this->hasOne(Referral::class, 'referred_id');
+    }
+
+    public function referrer()
+    {
+        return $this->belongsTo(User::class, 'referred_by');
     }
 
     // علاقة المستخدم بطلباته

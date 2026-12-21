@@ -14,6 +14,7 @@ use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminEmailTemplatesController;
 use App\Http\Controllers\AdminLoyaltyController;
 use App\Http\Controllers\AdminMailSettingsController;
+use App\Http\Controllers\AdminReferralController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\AdminCouponController;
 use App\Http\Controllers\AdminShippingController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\AdminWhatsAppController;
 use App\Http\Controllers\AdminWhatsAppTemplatesController;
 use App\Http\Controllers\LoyaltyController;
 use App\Http\Controllers\OrderInvoiceController;
+use App\Http\Controllers\ReferralController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +33,9 @@ Route::get('/', function () {
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show');
+
+// برنامج الإحالة: رابط الدعوة القصير لكل عميل
+Route::get('/r/{code}', [ReferralController::class, 'join'])->name('referrals.join');
 
 Route::post('/products/{product}/reviews', [ReviewController::class, 'store'])
     ->middleware(['auth', 'throttle:10,1'])
@@ -68,6 +73,9 @@ Route::middleware('auth')->group(function () {
 
     // نقاط الولاء للعميل
     Route::get('/my-points', [LoyaltyController::class, 'index'])->name('loyalty.index');
+
+    // برنامج الإحالة: رابط العميل الخاص ومتابعة الإحالات
+    Route::get('/my-referrals', [ReferralController::class, 'index'])->name('referrals.index');
 
     // دفتر العناوين
     Route::get('/addresses', [AddressController::class, 'index'])->name('addresses.index');
@@ -138,6 +146,11 @@ Route::middleware('auth')->group(function () {
         Route::put('/loyalty/settings', [AdminLoyaltyController::class, 'updateSettings'])->name('loyalty.settings.update');
         Route::delete('/loyalty/settings', [AdminLoyaltyController::class, 'resetSettings'])->name('loyalty.settings.reset');
         Route::post('/loyalty/customers/{user}/points', [AdminLoyaltyController::class, 'adjustPoints'])->name('loyalty.points.adjust');
+
+        // برنامج الإحالة: الإعدادات ومتابعة الإحالات والمكافآت
+        Route::get('/referrals', [AdminReferralController::class, 'index'])->name('referrals.index');
+        Route::put('/referrals/settings', [AdminReferralController::class, 'updateSettings'])->name('referrals.settings.update');
+        Route::delete('/referrals/settings', [AdminReferralController::class, 'resetSettings'])->name('referrals.settings.reset');
 
         // مسارات أسعار التوصيل حسب المحافظة
         Route::get('/shipping', [AdminShippingController::class, 'index'])->name('shipping.index');

@@ -68,6 +68,9 @@
             <a href="{{ route('admin.loyalty.index') }}" class="modern-admin-link {{ request()->routeIs('admin.loyalty.*') ? 'active' : '' }}">
                 <i class="fa-solid fa-coins w-5 text-center"></i> نقاط الولاء
             </a>
+            <a href="{{ route('admin.referrals.index') }}" class="modern-admin-link {{ request()->routeIs('admin.referrals.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-user-plus w-5 text-center"></i> برنامج الإحالة
+            </a>
             <a href="{{ route('admin.shipping.index') }}" class="modern-admin-link {{ request()->routeIs('admin.shipping.*') ? 'active' : '' }}">
                 <i class="fa-solid fa-truck-fast w-5 text-center"></i> أسعار التوصيل
             </a>

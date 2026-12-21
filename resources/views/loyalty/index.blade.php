@@ -9,9 +9,14 @@
                 <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white md:text-3xl">نقاط الولاء</h1>
                 <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">اكسب النقاط مع كل طلب واستبدلها كخصم على مشترياتك القادمة.</p>
             </div>
-            <a href="{{ route('products.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-red-600">
-                <i class="fa-solid fa-bag-shopping"></i> تسوق الآن
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('referrals.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-700 transition hover:border-amber-300 hover:bg-amber-100 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
+                    <i class="fa-solid fa-user-plus"></i> دعوة الأصدقاء واكسب نقاطاً
+                </a>
+                <a href="{{ route('products.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-red-600">
+                    <i class="fa-solid fa-bag-shopping"></i> تسوق الآن
+                </a>
+            </div>
         </div>
 
         @if($settings->enabled())

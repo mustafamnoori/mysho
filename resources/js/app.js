@@ -1147,7 +1147,7 @@ function bindDisclosure(toggleSelector, targetSelector, closeSelector = null) {
                 return;
             }
 
-            const text = source.textContent ?? '';
+            const text = 'value' in source ? (source.value ?? '') : (source.textContent ?? '');
 
             try {
                 await navigator.clipboard.writeText(text);
