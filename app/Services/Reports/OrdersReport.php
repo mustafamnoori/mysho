@@ -42,6 +42,9 @@ class OrdersReport extends Report
             ['key' => 'subtotal', 'label' => 'المجموع الفرعي', 'type' => 'money', 'width' => 15],
             ['key' => 'shipping', 'label' => 'التوصيل', 'type' => 'money', 'width' => 12],
             ['key' => 'discount', 'label' => 'الخصم', 'type' => 'money', 'width' => 12],
+            ['key' => 'points_discount', 'label' => 'خصم النقاط', 'type' => 'money', 'width' => 13],
+            ['key' => 'points_redeemed', 'label' => 'نقاط مستبدلة', 'type' => 'int', 'width' => 13],
+            ['key' => 'points_earned', 'label' => 'نقاط مكتسبة', 'type' => 'int', 'width' => 13],
             ['key' => 'total', 'label' => 'الإجمالي', 'type' => 'money', 'width' => 15],
             ['key' => 'coupon', 'label' => 'الكوبون', 'type' => 'text', 'width' => 13],
         ];
@@ -110,6 +113,9 @@ class OrdersReport extends Report
                     'subtotal' => $subtotal,
                     'shipping' => $shipping,
                     'discount' => $discount,
+                    'points_discount' => (float) ($order->points_discount ?? 0),
+                    'points_redeemed' => (int) ($order->points_redeemed ?? 0),
+                    'points_earned' => (int) ($order->points_earned ?? 0),
                     'total' => $total,
                     'coupon' => $order->coupon_code ?: '—',
                 ];
@@ -126,6 +132,9 @@ class OrdersReport extends Report
             'subtotal' => array_sum(array_column($rows, 'subtotal')),
             'shipping' => array_sum(array_column($rows, 'shipping')),
             'discount' => array_sum(array_column($rows, 'discount')),
+            'points_discount' => array_sum(array_column($rows, 'points_discount')),
+            'points_redeemed' => array_sum(array_column($rows, 'points_redeemed')),
+            'points_earned' => array_sum(array_column($rows, 'points_earned')),
             'total' => array_sum(array_column($rows, 'total')),
         ];
     }

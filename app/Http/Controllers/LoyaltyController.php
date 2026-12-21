@@ -17,8 +17,8 @@ class LoyaltyController extends Controller
             ->latest('id')
             ->paginate(15);
 
-        $totalEarned = (int) $user->loyaltyTransactions()->where('type', 'earn')->sum('points');
-        $totalRedeemed = (int) abs($user->loyaltyTransactions()->where('type', 'redeem')->sum('points'));
+        $totalEarned = $loyalty->totalEarned($user);
+        $totalRedeemed = $loyalty->totalRedeemed($user);
 
         return view('loyalty.index', compact('user', 'settings', 'transactions', 'totalEarned', 'totalRedeemed'));
     }

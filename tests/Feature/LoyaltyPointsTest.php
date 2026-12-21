@@ -415,3 +415,160 @@ test('loyalty pages are protected and admin pages require admin role', function 
 
     $this->actingAs($admin)->get(route('admin.loyalty.index'))->assertOk();
 });
+
+test('net loyalty statistics exclude reversed and refunded points and restore after reactivation', function () {
+    $admin = loyaltyAdmin();
+    $customer = User::factory()->create(['loyalty_points' => 500]);
+    $product = loyaltyProduct(20000);
+    $loyalty = app(\App\Services\LoyaltyService::class);
+
+    loyaltyCheckout($customer, $product, ['points_to_redeem' => 200])->assertSessionHasNoErrors();
+    $order = Order::firstOrFail();
+
+    expect($loyalty->totalEarned($customer))->toBe(99)
+        ->and($loyalty->totalRedeemed($customer))->toBe(200);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'cancelled'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    // بعد الإلغاء: عُكس المكتسب واستُرد المستبدل => الصافي صفر.
+    expect($loyalty->totalEarned($customer))->toBe(0)
+        ->and($loyalty->totalRedeemed($customer))->toBe(0)
+        ->and($loyalty->totalEarned())->toBe(0)
+        ->and($loyalty->totalRedeemed())->toBe(0);
+
+    $this->actingAs($customer)
+        ->get(route('loyalty.index'))
+        ->assertOk()
+        ->assertViewHas('totalEarned', 0)
+        ->assertViewHas('totalRedeemed', 0);
+
+    $this->actingAs($admin)
+        ->get(route('admin.loyalty.index'))
+        ->assertOk()
+        ->assertViewHas('stats', fn (array $stats) => $stats['total_earned'] === 0 && $stats['total_redeemed'] === 0);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'pending'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($loyalty->totalEarned($customer))->toBe(99)
+        ->and($loyalty->totalRedeemed($customer))->toBe(200);
+
+    $this->actingAs($customer)
+        ->get(route('loyalty.index'))
+        ->assertOk()
+        ->assertViewHas('totalEarned', 99)
+        ->assertViewHas('totalRedeemed', 200);
+});
+
+test('admin order details display redeemed and earned loyalty points', function () {
+    $admin = loyaltyAdmin();
+    $customer = User::factory()->create(['loyalty_points' => 500]);
+    $product = loyaltyProduct(20000);
+
+    loyaltyCheckout($customer, $product, ['points_to_redeem' => 200])->assertSessionHasNoErrors();
+    $order = Order::firstOrFail();
+
+    $this->actingAs($admin)
+        ->get(route('admin.orders.show', $order))
+        ->assertOk()
+        ->assertSee('خصم النقاط')
+        ->assertSee('- 200 د.ع', false)
+        ->assertSee('نقاط مكتسبة')
+        ->assertSee('+ 99 نقطة', false);
+});
+
+test('negative loyalty balance shows a clear warning instead of a redeemable amount', function () {
+    $customer = User::factory()->create(['loyalty_points' => -150]);
+
+    $this->actingAs($customer)
+        ->get(route('loyalty.index'))
+        ->assertOk()
+        ->assertSee('رصيد مدين')
+        ->assertSee('تسوية الرصيد السالب')
+        ->assertSee('-150')
+        ->assertDontSee('نقطة متاحة للاستبدال');
+
+    expect(app(\App\Services\LoyaltyService::class)->maxRedeemablePoints($customer, 20000))->toBe(0);
+});
+
+test('admin loyalty validation errors keep old input and open the matching adjustment form', function () {
+    $admin = loyaltyAdmin();
+    $customer = User::factory()->create(['loyalty_points' => 100]);
+    $other = User::factory()->create(['loyalty_points' => 100]);
+
+    $response = $this->actingAs($admin)
+        ->followingRedirects()
+        ->from(route('admin.loyalty.index'))
+        ->post(route('admin.loyalty.points.adjust', $customer), [
+            'loyalty_user_id' => $customer->id,
+            'points' => -500,
+            'description' => 'سبب تجريبي',
+        ])
+        ->assertOk()
+        ->assertSee('value="-500"', false)
+        ->assertSee('سبب تجريبي')
+        ->assertSee('لا يمكن خصم أكثر من رصيد العميل الحالي');
+
+    $html = $response->getContent();
+    expect($html)->toMatch('/<details[^>]*data-loyalty-adjust[^>]*\bopen\b/s');
+
+    // خطأ حقل السبب يُبقي القيمة القديمة ويفتح النموذج الصحيح فقط.
+    $response = $this->actingAs($admin)
+        ->followingRedirects()
+        ->from(route('admin.loyalty.index'))
+        ->post(route('admin.loyalty.points.adjust', $other), [
+            'loyalty_user_id' => $other->id,
+            'points' => 50,
+            'description' => str_repeat('س', 300),
+        ])
+        ->assertOk()
+        ->assertSee('value="50"', false)
+        ->assertSee(str_repeat('س', 255));
+
+    $html = $response->getContent();
+    preg_match_all('/<details[^>]*data-loyalty-adjust[^>]*>/s', $html, $matches);
+    expect($matches[0])->toHaveCount(2)
+        ->and($matches[0][0])->not->toContain(' open')
+        ->and($matches[0][1])->toContain(' open');
+});
+
+test('loyalty settings form keeps the disabled checkbox state when another field fails validation', function () {
+    $admin = loyaltyAdmin();
+
+    $html = $this->actingAs($admin)
+        ->followingRedirects()
+        ->from(route('admin.loyalty.index'))
+        ->put(route('admin.loyalty.settings.update'), [
+            'is_enabled' => 0,
+            'earn_rate' => -1,
+            'point_value' => 1,
+            'min_redeem_points' => 100,
+            'max_redeem_percent' => 50,
+        ])
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('<input type="hidden" name="is_enabled" value="0">')
+        ->and($html)->toContain('value="-1"')
+        ->and($html)->not->toContain('name="is_enabled" value="1" checked');
+
+    $html = $this->actingAs($admin)
+        ->followingRedirects()
+        ->from(route('admin.loyalty.index'))
+        ->put(route('admin.loyalty.settings.update'), [
+            'is_enabled' => 1,
+            'earn_rate' => -1,
+            'point_value' => 1,
+            'min_redeem_points' => 100,
+            'max_redeem_percent' => 50,
+        ])
+        ->assertOk()
+        ->getContent();
+
+    expect($html)->toContain('name="is_enabled" value="1" checked');
+});

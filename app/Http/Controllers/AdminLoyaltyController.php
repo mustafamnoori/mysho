@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class AdminLoyaltyController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, LoyaltyService $loyalty)
     {
         $setting = LoyaltySetting::current();
         $search = trim((string) $request->q);
@@ -48,8 +48,8 @@ class AdminLoyaltyController extends Controller
         $stats = [
             'points_in_wallets' => (int) User::where('loyalty_points', '>', 0)->sum('loyalty_points'),
             'customers_with_points' => User::where('loyalty_points', '>', 0)->count(),
-            'total_earned' => (int) LoyaltyTransaction::where('type', 'earn')->sum('points'),
-            'total_redeemed' => (int) abs(LoyaltyTransaction::where('type', 'redeem')->sum('points')),
+            'total_earned' => $loyalty->totalEarned(),
+            'total_redeemed' => $loyalty->totalRedeemed(),
         ];
 
         return view('admin.loyalty.index', compact('setting', 'customers', 'transactions', 'stats', 'search'));

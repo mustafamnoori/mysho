@@ -235,6 +235,41 @@ test('orders report computes subtotal shipping discount and totals correctly', f
         ->and($totals['total'])->toBe(2300.0);
 });
 
+test('orders report includes loyalty points columns in rows totals and excel export', function () {
+    $admin = reportAdmin();
+    $customer = User::factory()->create(['name' => 'زبون النقاط']);
+    reportOrder($customer, [
+        'status' => 'paid',
+        'total' => 2300,
+        'shipping_cost' => 500,
+        'points_discount' => 200,
+        'points_redeemed' => 200,
+        'points_earned' => 89,
+    ]);
+
+    $report = app(OrdersReport::class);
+    $columns = array_column($report->columns(), 'key');
+    $rows = $report->rows();
+    $totals = $report->totals();
+
+    expect($columns)->toContain('points_discount', 'points_redeemed', 'points_earned')
+        ->and($rows[0]['points_discount'])->toBe(200.0)
+        ->and($rows[0]['points_redeemed'])->toBe(200)
+        ->and($rows[0]['points_earned'])->toBe(89)
+        ->and($totals['points_discount'])->toBe(200.0)
+        ->and($totals['points_redeemed'])->toBe(200)
+        ->and($totals['points_earned'])->toBe(89);
+
+    $xml = reportXlsxXml($this->actingAs($admin)
+        ->get(route('admin.reports.orders.export', 'xlsx'))
+        ->assertOk()
+        ->getContent());
+
+    expect($xml)->toContain('خصم النقاط')
+        ->toContain('نقاط مستبدلة')
+        ->toContain('نقاط مكتسبة');
+});
+
 test('products can be exported to excel with prices stock and totals', function () {
     $admin = reportAdmin();
     $category = Category::create(['name' => 'إلكترونيات التقرير', 'slug' => 'report-electronics-' . uniqid()]);

@@ -47,7 +47,7 @@
         </div>
         <div class="modern-admin-card flex items-center justify-between p-5">
             <div>
-                <p class="mb-1 text-sm font-bold text-gray-500 dark:text-gray-400">إجمالي النقاط الممنوحة</p>
+                <p class="mb-1 text-sm font-bold text-gray-500 dark:text-gray-400">صافي النقاط المكتسبة</p>
                 <h3 class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{{ number_format($stats['total_earned']) }}</h3>
             </div>
             <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-xl text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
@@ -56,7 +56,7 @@
         </div>
         <div class="modern-admin-card flex items-center justify-between p-5">
             <div>
-                <p class="mb-1 text-sm font-bold text-gray-500 dark:text-gray-400">إجمالي النقاط المستبدلة</p>
+                <p class="mb-1 text-sm font-bold text-gray-500 dark:text-gray-400">صافي النقاط المستبدلة</p>
                 <h3 class="text-2xl font-extrabold text-sheinPink">{{ number_format($stats['total_redeemed']) }}</h3>
             </div>
             <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-pink-50 text-xl text-sheinPink dark:bg-pink-900/30">
@@ -81,6 +81,7 @@
                     @csrf
                     @method('PUT')
 
+                    <input type="hidden" name="is_enabled" value="0">
                     <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-900/30">
                         <input type="checkbox" name="is_enabled" value="1" @checked(old('is_enabled', $setting->is_enabled))
                                class="mt-0.5 h-5 w-5 rounded border-gray-300 text-sheinPink focus:ring-sheinPink dark:border-gray-600 dark:bg-gray-800">
@@ -174,16 +175,18 @@
                                     </div>
                                 </div>
 
-                                <details data-loyalty-adjust class="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 dark:border-gray-700 dark:bg-gray-900/30">
+                                @php
+                                    $adjustErrors = $errors->get('points');
+                                    $adjustOldPoints = old('points');
+                                    $adjustOldDesc = old('description');
+                                    $adjustHasErrors = $errors->has('points') || $errors->has('description') || $errors->has('loyalty_user_id');
+                                    $adjustTarget = (string) old('loyalty_user_id', '');
+                                    $adjustOpen = $adjustHasErrors && ($adjustTarget === '' || $adjustTarget === (string) $customer->id);
+                                @endphp
+                                <details data-loyalty-adjust class="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 dark:border-gray-700 dark:bg-gray-900/30" @if($adjustOpen) open @endif>
                                     <summary class="cursor-pointer list-none px-4 py-2.5 text-xs font-bold text-gray-600 transition hover:text-sheinPink dark:text-gray-300">
                                         <i class="fa-solid fa-pen-to-square ml-1"></i> تعديل نقاط العميل
                                     </summary>
-                                    @php
-                                        $adjustErrors = $errors->get('points');
-                                        $adjustOldPoints = old('points');
-                                        $adjustOldDesc = old('description');
-                                        $adjustOpen = $errors->has('points') || $errors->has('description');
-                                    @endphp
                                     <form action="{{ route('admin.loyalty.points.adjust', $customer) }}" method="POST" class="grid grid-cols-1 gap-3 border-t border-gray-100 p-4 dark:border-gray-700 md:grid-cols-12"
                                           {{ $adjustOpen ? '' : 'hidden' }}>
                                         @csrf

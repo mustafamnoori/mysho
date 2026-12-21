@@ -66,7 +66,7 @@
                         <span class="w-9 h-9 rounded-xl bg-sheinPink/10 text-sheinPink flex items-center justify-center"><i class="fa-solid fa-file-invoice"></i></span>
                         تقرير الطلبات
                     </h2>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">رقم الطلب، العميل، الحالة، عدد الأصناف، المجاميع والخصم والكوبون.</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">رقم الطلب، العميل، الحالة، عدد الأصناف، المجاميع والخصم والكوبون ونقاط الولاء.</p>
                 </div>
             </div>
 

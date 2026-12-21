@@ -259,6 +259,31 @@ class LoyaltyService
         );
     }
 
+    /**
+     * صافي النقاط المكتسبة: المنح ناقص المسحوبات (عكس النقاط عند الإلغاء).
+     * عند تمرير المستخدم يُحسب له فقط.
+     */
+    public function totalEarned(?User $user = null): int
+    {
+        return (int) LoyaltyTransaction::query()
+            ->when($user, fn ($q) => $q->where('user_id', $user->id))
+            ->whereIn('type', ['earn', 'reverse'])
+            ->sum('points');
+    }
+
+    /**
+     * صافي النقاط المستبدلة: الاستبدال ناقص المستردات (استرداد النقاط عند الإلغاء).
+     */
+    public function totalRedeemed(?User $user = null): int
+    {
+        $net = (int) LoyaltyTransaction::query()
+            ->when($user, fn ($q) => $q->where('user_id', $user->id))
+            ->whereIn('type', ['redeem', 'refund'])
+            ->sum('points');
+
+        return abs($net);
+    }
+
     private function lockedOrderUser(Order $order): ?User
     {
         if (! $order->user_id) {

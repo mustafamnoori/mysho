@@ -15,14 +15,25 @@
         </div>
 
         @if($settings->enabled())
+            @php
+                $balance = (int) $user->loyalty_points;
+                $negativeBalance = $balance < 0;
+            @endphp
             <div class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div class="rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50 to-orange-50 p-6 dark:border-amber-900/30 dark:from-amber-900/20 dark:to-orange-900/10">
-                    <p class="text-xs font-bold text-amber-700 dark:text-amber-400">الرصيد الحالي</p>
-                    <p class="mt-2 text-4xl font-extrabold text-amber-900 dark:text-amber-300">{{ number_format((int) $user->loyalty_points) }}</p>
-                    <p class="mt-1 text-sm font-bold text-amber-700 dark:text-amber-400">نقطة متاحة للاستبدال</p>
-                    <p class="mt-3 text-xs text-gray-600 dark:text-gray-400">
-                        قيمتها الحالية: {{ number_format((int) $user->loyalty_points * (float) $settings->point_value, 0) }} د.ع خصم
-                    </p>
+                <div class="rounded-2xl border {{ $negativeBalance ? 'border-red-200/70 bg-gradient-to-br from-red-50 to-rose-50 dark:border-red-900/30 dark:from-red-900/20 dark:to-rose-900/10' : 'border-amber-200/70 bg-gradient-to-br from-amber-50 to-orange-50 dark:border-amber-900/30 dark:from-amber-900/20 dark:to-orange-900/10' }} p-6">
+                    <p class="text-xs font-bold {{ $negativeBalance ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400' }}">الرصيد الحالي</p>
+                    <p class="mt-2 text-4xl font-extrabold {{ $negativeBalance ? 'text-red-900 dark:text-red-300' : 'text-amber-900 dark:text-amber-300' }}">{{ number_format($balance) }}</p>
+                    @if($negativeBalance)
+                        <p class="mt-1 text-sm font-bold text-red-700 dark:text-red-400">رصيد مدين (أقل من الصفر)</p>
+                        <p class="mt-3 text-xs leading-6 text-red-700 dark:text-red-300">
+                            لا يمكنك استخدام النقاط حالياً قبل تسوية الرصيد السالب. تواصل مع إدارة المتجر إن كنت تعتقد أن ذلك حدث بالخطأ.
+                        </p>
+                    @else
+                        <p class="mt-1 text-sm font-bold text-amber-700 dark:text-amber-400">نقطة متاحة للاستبدال</p>
+                        <p class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                            قيمتها الحالية: {{ number_format((int) round($balance * (float) $settings->point_value), 0) }} د.ع خصم
+                        </p>
+                    @endif
                 </div>
 
                 <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-sheinDark">
