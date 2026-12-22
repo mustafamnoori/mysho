@@ -3,9 +3,6 @@
 @section('title', 'دعوة الأصدقاء | متجري')
 
 @section('content')
-    @php
-        $programEnabled = $settings->enabled();
-    @endphp
 
     <div class="container mx-auto max-w-5xl px-4 py-10 md:py-12">
         <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -26,7 +23,11 @@
         @if(! $programEnabled)
             <div class="mb-8 rounded-2xl border border-yellow-200 bg-yellow-50 p-5 text-sm leading-7 text-yellow-800 dark:border-yellow-900/30 dark:bg-yellow-900/10 dark:text-yellow-300">
                 <i class="fa-solid fa-circle-info ml-1"></i>
-                برنامج الإحالة متوقف حالياً من قبل إدارة المتجر. يمكنك مشاركة رابطك، وسيتم ربط الدعوات الجديدة، لكن مكافآت النقاط لا تُمنح أثناء التوقف.
+                @if(! $loyaltyEnabled)
+                    نظام نقاط الولاء متوقف حالياً من قبل إدارة المتجر، لذا لا تُمنح مكافآت الإحالة الجديدة حتى إعادة تفعيله. يمكنك مشاركة رابطك، وسيتم ربط الدعوات الجديدة.
+                @else
+                    برنامج الإحالة متوقف حالياً من قبل إدارة المتجر. يمكنك مشاركة رابطك، وسيتم ربط الدعوات الجديدة، لكن مكافآت النقاط لا تُمنح أثناء التوقف.
+                @endif
             </div>
         @endif
 

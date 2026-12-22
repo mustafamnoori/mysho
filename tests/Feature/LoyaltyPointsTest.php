@@ -618,3 +618,97 @@ test('loyalty settings form keeps the disabled checkbox state when another field
 
     expect($html)->toContain('name="is_enabled" value="1" checked');
 });
+
+test('loyalty toggle switch disables earning and redemption while keeping balances', function () {
+    $admin = loyaltyAdmin();
+    $customer = User::factory()->create(['loyalty_points' => 500]);
+    $product = loyaltyProduct(20000);
+
+    // طلب أول أثناء التفعيل (يبقى بانتظار الدفع).
+    loyaltyCheckout($customer, $product)->assertSessionHasNoErrors();
+    $firstOrder = Order::firstOrFail();
+
+    $this->actingAs($admin)
+        ->from(route('admin.loyalty.index'))
+        ->patch(route('admin.loyalty.toggle'))
+        ->assertRedirect(route('admin.loyalty.index'))
+        ->assertSessionHas('success');
+
+    expect(LoyaltySetting::count())->toBe(1)
+        ->and(LoyaltySetting::current()->enabled())->toBeFalse()
+        ->and((int) LoyaltySetting::current()->earn_rate)->toBe(5)
+        ->and((float) LoyaltySetting::current()->point_value)->toBe(1.0)
+        ->and(ActivityLog::where('subject_type', LoyaltySetting::class)->where('action', 'created')->count())->toBe(1);
+
+    // لا يمكن استبدال النقاط أثناء التوقف.
+    loyaltyCheckout($customer, $product, ['points_to_redeem' => 200])
+        ->assertSessionHasErrors('points_to_redeem');
+
+    expect(Order::count())->toBe(1)
+        ->and($customer->fresh()->loyalty_points)->toBe(500);
+
+    // تأكيد دفع الطلب أثناء التوقف لا يمنح نقاطاً.
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $firstOrder), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect($customer->fresh()->loyalty_points)->toBe(500)
+        ->and($firstOrder->fresh()->loyalty_rewarded_at)->toBeNull()
+        ->and(LoyaltyTransaction::where('order_id', $firstOrder->id)->count())->toBe(0);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.loyalty.toggle'))
+        ->assertSessionHas('success');
+
+    expect(LoyaltySetting::current()->enabled())->toBeTrue();
+
+    // بعد إعادة التفعيل وتغيير حالة الطلب إلى التسليم تُمنح النقاط.
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $firstOrder), ['status' => 'delivered'])
+        ->assertSessionHasNoErrors();
+
+    expect($customer->fresh()->loyalty_points)->toBe(600)
+        ->and($firstOrder->fresh()->loyalty_rewarded_at)->not->toBeNull();
+});
+
+test('cancelling an order can reverse earned points even when the balance was already spent', function () {
+    $admin = loyaltyAdmin();
+    $customer = User::factory()->create(['loyalty_points' => 0]);
+    $product = loyaltyProduct(20000);
+
+    loyaltyCheckout($customer, $product)->assertSessionHasNoErrors();
+    $order = Order::firstOrFail();
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect($customer->fresh()->loyalty_points)->toBe(100);
+
+    $this->actingAs($admin)
+        ->post(route('admin.loyalty.points.adjust', $customer), [
+            'loyalty_user_id' => $customer->id,
+            'points' => -100,
+            'description' => 'استهلاك الرصيد قبل الإلغاء',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($customer->fresh()->loyalty_points)->toBe(0);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'cancelled'])
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    expect($order->fresh()->status)->toBe('cancelled')
+        ->and($customer->fresh()->loyalty_points)->toBe(-100)
+        ->and(LoyaltyTransaction::where('order_id', $order->id)->where('type', 'reverse')->sole()->points)->toBe(-100);
+});
+
+test('loyalty toggle route is protected from guests and non-admin customers', function () {
+    $customer = User::factory()->create();
+
+    $this->patch(route('admin.loyalty.toggle'))->assertRedirect(route('login'));
+    $this->actingAs($customer)->patch(route('admin.loyalty.toggle'))->assertForbidden();
+    expect(LoyaltySetting::count())->toBe(0);
+});

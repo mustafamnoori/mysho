@@ -6,12 +6,14 @@ use App\Models\Coupon;
 use App\Models\GiftCard;
 use App\Models\GiftCardSetting;
 use App\Models\GiftCardTransaction;
+use App\Models\LoyaltySetting;
 use App\Models\LoyaltyTransaction;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingZone;
 use App\Models\User;
 use App\Services\GiftCardService;
+use App\Services\LoyaltyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -951,4 +953,138 @@ test('gift card service generates unique codes and exposes usable state', functi
         ->and($used->isUsable())->toBeFalse()
         ->and($disabled->isUsable())->toBeFalse()
         ->and(app(GiftCardService::class)->enabled())->toBeTrue();
+});
+
+test('gift card issuance runs inside an atomic transaction when point deduction fails', function () {
+    $buyer = User::factory()->create(['loyalty_points' => 100000]);
+
+    $failingLoyalty = new class extends LoyaltyService
+    {
+        public function addPoints(
+            User $user,
+            int $delta,
+            string $type,
+            ?Order $order = null,
+            ?string $description = null,
+            ?int $createdBy = null,
+            bool $allowNegative = false,
+        ): ?LoyaltyTransaction {
+            throw new RuntimeException('فشل خصم نقاط الولاء أثناء الاختبار');
+        }
+    };
+
+    $this->app->instance(LoyaltyService::class, $failingLoyalty);
+    $service = $this->app->make(GiftCardService::class);
+
+    expect(fn () => $service->issue($buyer, [
+        'amount' => 25000,
+        'send_to' => 'self',
+    ]))->toThrow(RuntimeException::class, 'فشل خصم نقاط الولاء أثناء الاختبار');
+
+    expect(GiftCard::count())->toBe(0)
+        ->and(GiftCardTransaction::count())->toBe(0)
+        ->and(LoyaltyTransaction::count())->toBe(0)
+        ->and($buyer->fresh()->loyalty_points)->toBe(100000);
+});
+
+test('gift card issuance is blocked while loyalty points system is disabled', function () {
+    Mail::fake();
+
+    LoyaltySetting::create(array_merge(LoyaltySetting::defaults(), ['is_enabled' => false]));
+    $buyer = User::factory()->create(['loyalty_points' => 100000]);
+
+    $this->actingAs($buyer)
+        ->get(route('gift-cards.index'))
+        ->assertOk()
+        ->assertDontSee('data-gift-card-form', false);
+
+    $this->actingAs($buyer)
+        ->from(route('gift-cards.index'))
+        ->post(route('gift-cards.store'), [
+            'amount' => 25000,
+            'send_to' => 'self',
+        ])
+        ->assertSessionHasErrors('amount');
+
+    expect(GiftCard::count())->toBe(0)
+        ->and(LoyaltyTransaction::count())->toBe(0)
+        ->and($buyer->fresh()->loyalty_points)->toBe(100000);
+});
+
+test('gift card toggle switch controls issuance while issued cards remain usable', function () {
+    $admin = giftCardAdmin();
+    $buyer = User::factory()->create(['loyalty_points' => 100000]);
+    $product = giftCardProduct(20000);
+
+    $this->actingAs($admin)
+        ->from(route('admin.gift-cards.index'))
+        ->patch(route('admin.gift-cards.settings.toggle'))
+        ->assertRedirect(route('admin.gift-cards.index'))
+        ->assertSessionHas('success');
+
+    $setting = GiftCardSetting::current();
+
+    expect(GiftCardSetting::count())->toBe(1)
+        ->and($setting->enabled())->toBeFalse()
+        ->and((float) $setting->min_amount)->toBe(5000.0)
+        ->and((float) $setting->max_amount)->toBe(500000.0)
+        ->and($setting->expiry_days)->toBe(365)
+        ->and(ActivityLog::where('subject_type', GiftCardSetting::class)->where('action', 'created')->count())->toBe(1);
+
+    $this->actingAs($buyer)
+        ->from(route('gift-cards.index'))
+        ->post(route('gift-cards.store'), [
+            'amount' => 25000,
+            'send_to' => 'self',
+        ])
+        ->assertSessionHasErrors('amount');
+
+    expect(GiftCard::count())->toBe(0);
+
+    // إعادة التفعيل تسمح بإصدار بطاقة بالنقاط.
+    $this->actingAs($admin)
+        ->patch(route('admin.gift-cards.settings.toggle'))
+        ->assertSessionHas('success');
+
+    expect(GiftCardSetting::current()->enabled())->toBeTrue();
+
+    $card = app(GiftCardService::class)->issue($buyer->fresh(), [
+        'amount' => 25000,
+        'send_to' => 'self',
+    ]);
+
+    expect((float) $card->balance)->toBe(25000.0)
+        ->and($buyer->fresh()->loyalty_points)->toBe(75000);
+
+    // إيقاف النظام مجدداً لا يمنع استخدام البطاقات الصادرة.
+    $this->actingAs($admin)
+        ->patch(route('admin.gift-cards.settings.toggle'))
+        ->assertSessionHas('success');
+
+    expect(GiftCardSetting::current()->enabled())->toBeFalse();
+
+    $this->actingAs($buyer)
+        ->post(route('cart.applyGiftCard'), ['gift_card_code' => $card->code])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect(session('gift_card_code'))->toBe($card->code);
+
+    giftCardCheckout($buyer, $product, $card->code)
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $order = Order::sole();
+
+    expect((float) $order->gift_card_discount)->toBe(25000.0)
+        ->and((float) $card->fresh()->balance)->toBe(0.0)
+        ->and($card->fresh()->status)->toBe(GiftCard::STATUS_USED);
+});
+
+test('gift card settings toggle route is protected from guests and non-admin customers', function () {
+    $customer = User::factory()->create();
+
+    $this->patch(route('admin.gift-cards.settings.toggle'))->assertRedirect(route('login'));
+    $this->actingAs($customer)->patch(route('admin.gift-cards.settings.toggle'))->assertForbidden();
+    expect(GiftCardSetting::count())->toBe(0);
 });

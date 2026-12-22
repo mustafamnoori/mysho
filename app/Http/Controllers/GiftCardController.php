@@ -8,7 +8,6 @@ use App\Services\GiftCardService;
 use App\Services\LoyaltyService;
 use App\Services\StoreMailer;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -131,7 +130,7 @@ class GiftCardController extends Controller
 
         $user = $request->user();
 
-        $card = DB::transaction(fn () => $giftCards->issue($user, $data));
+        $card = $giftCards->issue($user, $data);
 
         $mailer->giftCard($card);
 

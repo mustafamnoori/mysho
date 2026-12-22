@@ -134,6 +134,30 @@ class AdminGiftCardController extends Controller
         return back()->with('success', 'تم حفظ إعدادات بطاقات الهدايا بنجاح.');
     }
 
+    public function toggleSettings(ActivityLogger $logger)
+    {
+        $setting = GiftCardSetting::current();
+        $isNew = ! $setting->exists;
+        $before = $isNew ? [] : $setting->getAttributes();
+        $newState = ! $setting->enabled();
+
+        $setting->fill(['is_enabled' => $newState])->save();
+
+        if ($isNew) {
+            $logger->created($setting, 'إعدادات بطاقات الهدايا');
+        } else {
+            $setting->refresh();
+            $logger->updated($setting, $before, 'إعدادات بطاقات الهدايا');
+        }
+
+        return back()->with(
+            'success',
+            $newState
+                ? 'تم تفعيل نظام بطاقات الهدايا بنجاح.'
+                : 'تم إيقاف إصدار بطاقات الهدايا الجديدة مؤقتاً، وتبقى البطاقات الصادرة قابلة للاستخدام.'
+        );
+    }
+
     public function resetSettings(ActivityLogger $logger)
     {
         $setting = GiftCardSetting::query()->orderBy('id')->first();

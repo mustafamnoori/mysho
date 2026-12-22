@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ActivityLog;
+use App\Models\LoyaltySetting;
 use App\Models\LoyaltyTransaction;
 use App\Models\Order;
 use App\Models\Product;
@@ -438,4 +439,51 @@ test('referral pages are protected and admin page requires admin role', function
 
     $this->actingAs($customer)->get(route('admin.referrals.index'))->assertForbidden();
     $this->actingAs($admin)->get(route('admin.referrals.index'))->assertOk();
+});
+
+test('referral rewards pause while loyalty points system is disabled and resume once enabled', function () {
+    $admin = referralAdmin();
+    $referrer = User::factory()->create();
+    $invited = User::factory()->create();
+    $product = referralProduct(20000);
+
+    app(ReferralService::class)->attach($invited, $referrer->referral_code);
+    referralCheckout($invited, $product)->assertSessionHasNoErrors();
+    $order = Order::firstOrFail();
+
+    LoyaltySetting::create(array_merge(LoyaltySetting::defaults(), ['is_enabled' => false]));
+
+    expect(app(ReferralService::class)->enabled())->toBeFalse();
+
+    $this->actingAs($referrer)
+        ->get(route('referrals.index'))
+        ->assertOk()
+        ->assertSee('نظام نقاط الولاء متوقف حالياً');
+
+    $this->actingAs($admin)
+        ->get(route('admin.referrals.index'))
+        ->assertOk()
+        ->assertSee('نظام نقاط الولاء متوقف حالياً');
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect($referrer->fresh()->loyalty_points)->toBe(0)
+        ->and($invited->fresh()->loyalty_points)->toBe(0)
+        ->and(Referral::sole()->status)->toBe(Referral::STATUS_PENDING)
+        ->and(LoyaltyTransaction::count())->toBe(0)
+        ->and($order->fresh()->loyalty_rewarded_at)->toBeNull();
+
+    // إعادة تفعيل الولاء ثم تسليم الطلب تمنح نقاط الولاء ومكافأة الإحالة.
+    LoyaltySetting::query()->delete();
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'delivered'])
+        ->assertSessionHasNoErrors();
+
+    expect($referrer->fresh()->loyalty_points)->toBe(100)
+        ->and($invited->fresh()->loyalty_points)->toBe(150)
+        ->and(Referral::sole()->status)->toBe(Referral::STATUS_REWARDED)
+        ->and($order->fresh()->loyalty_rewarded_at)->not->toBeNull();
 });

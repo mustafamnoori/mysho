@@ -92,6 +92,30 @@ class AdminLoyaltyController extends Controller
         return back()->with('success', 'تم حفظ إعدادات نقاط الولاء بنجاح.');
     }
 
+    public function toggleSettings(ActivityLogger $logger)
+    {
+        $setting = LoyaltySetting::current();
+        $isNew = ! $setting->exists;
+        $before = $isNew ? [] : $setting->getAttributes();
+        $newState = ! $setting->enabled();
+
+        $setting->fill(['is_enabled' => $newState])->save();
+
+        if ($isNew) {
+            $logger->created($setting, 'إعدادات الولاء');
+        } else {
+            $setting->refresh();
+            $logger->updated($setting, $before, 'إعدادات الولاء');
+        }
+
+        return back()->with(
+            'success',
+            $newState
+                ? 'تم تفعيل نظام نقاط الولاء بنجاح.'
+                : 'تم إيقاف نظام نقاط الولاء مؤقتاً مع حفظ أرصدة العملاء.'
+        );
+    }
+
     public function resetSettings(ActivityLogger $logger)
     {
         $setting = LoyaltySetting::query()->orderBy('id')->first();

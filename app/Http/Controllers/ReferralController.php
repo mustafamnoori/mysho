@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Referral;
+use App\Services\LoyaltyService;
 use App\Services\ReferralService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,14 +36,16 @@ class ReferralController extends Controller
     /**
      * صفحة «دعوة الأصدقاء»: رابط العميل الخاص وإحالاته ومكافآتها.
      */
-    public function index(Request $request, ReferralService $referrals)
+    public function index(Request $request, ReferralService $referrals, LoyaltyService $loyalty)
     {
         $user = $request->user();
         $settings = $referrals->settings();
+        $programEnabled = $referrals->enabled();
+        $loyaltyEnabled = $loyalty->enabled();
         $code = $referrals->codeFor($user);
         $link = route('referrals.join', ['code' => $code]);
 
-        $shareText = $settings->enabled()
+        $shareText = $programEnabled
             ? "تسوّق من متجري عبر رابط دعوتي: احصل على {$settings->referred_points} نقطة مكافأة بعد تأكيد أو تسليم أول طلب، وسأحصل أنا أيضاً على {$settings->referrer_points} نقطة. {$link}"
             : "تسوّق من متجري عبر رابط دعوتي: {$link}";
 
@@ -68,6 +71,8 @@ class ReferralController extends Controller
         return view('referrals.index', compact(
             'user',
             'settings',
+            'programEnabled',
+            'loyaltyEnabled',
             'code',
             'link',
             'whatsappShareUrl',

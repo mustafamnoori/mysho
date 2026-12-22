@@ -97,6 +97,7 @@ class LoyaltyService
         ?Order $order = null,
         ?string $description = null,
         ?int $createdBy = null,
+        bool $allowNegative = false,
     ): ?LoyaltyTransaction {
         if ($delta === 0) {
             return null;
@@ -104,7 +105,7 @@ class LoyaltyService
 
         $newBalance = (int) $user->loyalty_points + $delta;
 
-        if ($newBalance < 0) {
+        if ($newBalance < 0 && ! $allowNegative) {
             throw new \RuntimeException('رصيد نقاط الولاء غير كافٍ لإتمام العملية.');
         }
 
@@ -151,6 +152,10 @@ class LoyaltyService
     public function rewardOrder(Order $order, ?int $createdBy = null): void
     {
         if (! in_array($order->status, ['paid', 'delivered'], true)) {
+            return;
+        }
+
+        if (! $this->enabled()) {
             return;
         }
 
@@ -221,6 +226,7 @@ class LoyaltyService
                 $order,
                 "سحب نقاط الطلب الملغي {$order->order_number}",
                 $createdBy,
+                allowNegative: true,
             );
             $order->forceFill(['loyalty_rewarded_at' => null])->save();
         }

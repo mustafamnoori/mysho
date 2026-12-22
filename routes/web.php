@@ -153,6 +153,7 @@ Route::middleware('auth')->group(function () {
         // نظام النقاط والولاء: الإعدادات وأرصدة العملاء
         Route::get('/loyalty', [AdminLoyaltyController::class, 'index'])->name('loyalty.index');
         Route::put('/loyalty/settings', [AdminLoyaltyController::class, 'updateSettings'])->name('loyalty.settings.update');
+        Route::patch('/loyalty/toggle', [AdminLoyaltyController::class, 'toggleSettings'])->name('loyalty.toggle');
         Route::delete('/loyalty/settings', [AdminLoyaltyController::class, 'resetSettings'])->name('loyalty.settings.reset');
         Route::post('/loyalty/customers/{user}/points', [AdminLoyaltyController::class, 'adjustPoints'])->name('loyalty.points.adjust');
 
@@ -164,6 +165,7 @@ Route::middleware('auth')->group(function () {
         // بطاقات الهدايا: الإعدادات ومتابعة البطاقات والأرصدة
         Route::get('/gift-cards', [AdminGiftCardController::class, 'index'])->name('gift-cards.index');
         Route::put('/gift-cards/settings', [AdminGiftCardController::class, 'updateSettings'])->name('gift-cards.settings.update');
+        Route::patch('/gift-cards/settings/toggle', [AdminGiftCardController::class, 'toggleSettings'])->name('gift-cards.settings.toggle');
         Route::delete('/gift-cards/settings', [AdminGiftCardController::class, 'resetSettings'])->name('gift-cards.settings.reset');
         Route::patch('/gift-cards/{giftCard}/toggle', [AdminGiftCardController::class, 'toggleStatus'])->name('gift-cards.toggle');
         Route::post('/gift-cards/{giftCard}/adjust', [AdminGiftCardController::class, 'adjustBalance'])->name('gift-cards.adjust');

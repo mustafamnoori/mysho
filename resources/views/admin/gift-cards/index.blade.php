@@ -9,10 +9,19 @@
             <p class="mt-2 text-gray-500 dark:text-gray-400">إدارة إعدادات بطاقات الهدايا، ومتابعة البطاقات الصادرة وأرصدتها وحركات الاستبدال والتعديل.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-            <span class="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold {{ $setting->enabled() ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400' }}">
-                <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
-                {{ $setting->enabled() ? 'نظام بطاقات الهدايا مفعّل' : 'نظام بطاقات الهدايا متوقف' }}
-            </span>
+            <form action="{{ route('admin.gift-cards.settings.toggle') }}" method="POST" class="inline-flex">
+                @csrf
+                @method('PATCH')
+                <button type="submit" role="switch" aria-checked="{{ $setting->enabled() ? 'true' : 'false' }}"
+                        title="{{ $setting->enabled() ? 'اضغط لإيقاف إصدار بطاقات الهدايا الجديدة مؤقتاً' : 'اضغط لتفعيل نظام بطاقات الهدايا' }}"
+                        class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition {{ $setting->enabled() ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-900/30 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-900/30 dark:text-red-400' }}">
+                    <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors {{ $setting->enabled() ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600' }}">
+                        <span class="h-4 w-4 rounded-full bg-white shadow transition-transform {{ $setting->enabled() ? '-translate-x-5' : 'translate-x-0' }}"></span>
+                    </span>
+                    <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
+                    {{ $setting->enabled() ? 'نظام بطاقات الهدايا مفعّل' : 'نظام بطاقات الهدايا متوقف' }}
+                </button>
+            </form>
             @if($setting->exists)
                 <form action="{{ route('admin.gift-cards.settings.reset') }}" method="POST" data-confirm="سيتم حذف الإعدادات المخصصة وإعادة إعدادات بطاقات الهدايا الافتراضية. هل أنت متأكد؟">
                     @csrf
@@ -78,12 +87,15 @@
                     @method('PUT')
 
                     <input type="hidden" name="is_enabled" value="0">
-                    <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-900/30">
-                        <input type="checkbox" name="is_enabled" value="1" @checked(old('is_enabled', $setting->is_enabled))
-                               class="mt-0.5 h-5 w-5 rounded border-gray-300 text-sheinPink focus:ring-sheinPink dark:border-gray-600 dark:bg-gray-800">
+                    <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-900/30">
                         <span>
                             <span class="block text-sm font-bold text-gray-900 dark:text-white">تفعيل بيع بطاقات الهدايا</span>
-                            <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">عند الإيقاف يظهر للعملاء تنبيه بأن النظام متوقف مؤقتاً.</span>
+                            <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">عند الإيقاف يتوقف إصدار بطاقات جديدة، وتبقى البطاقات الصادرة قابلة للاستخدام.</span>
+                        </span>
+                        <span class="relative inline-flex shrink-0 items-center">
+                            <input type="checkbox" name="is_enabled" value="1" @checked(old('is_enabled', $setting->is_enabled))
+                                   class="peer sr-only">
+                            <span class="relative h-7 w-12 rounded-full bg-gray-300 transition-colors peer-checked:bg-emerald-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sheinPink after:absolute after:top-1 after:start-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:after:-translate-x-5"></span>
                         </span>
                     </label>
 

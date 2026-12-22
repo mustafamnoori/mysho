@@ -25,6 +25,13 @@
         </div>
     </div>
 
+    @if(! $loyaltyEnabled)
+        <div class="mb-6 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-sm leading-7 text-yellow-800 dark:border-yellow-900/30 dark:bg-yellow-900/10 dark:text-yellow-300">
+            <i class="fa-solid fa-triangle-exclamation ml-1"></i>
+            نظام نقاط الولاء متوقف حالياً، لذا لن تُمنح مكافآت الإحالة الجديدة حتى تتم إعادة تفعيله من صفحة نقاط الولاء.
+        </div>
+    @endif
+
     <!-- بطاقات الملخص -->
     <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div class="modern-admin-card flex items-center justify-between p-5">

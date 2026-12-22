@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\Referral;
 use App\Models\ReferralSetting;
 use App\Services\ActivityLogger;
+use App\Services\LoyaltyService;
 use Illuminate\Http\Request;
 
 class AdminReferralController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, LoyaltyService $loyalty)
     {
         $setting = ReferralSetting::current();
+        $loyaltyEnabled = $loyalty->enabled();
         $search = trim((string) $request->q);
 
         $query = Referral::with(['referrer', 'referred', 'order'])->latest('id');
@@ -44,7 +46,7 @@ class AdminReferralController extends Controller
             'referred_points' => (int) (clone $rewarded)->sum('referred_points'),
         ];
 
-        return view('admin.referrals.index', compact('setting', 'referrals', 'stats', 'search'));
+        return view('admin.referrals.index', compact('setting', 'loyaltyEnabled', 'referrals', 'stats', 'search'));
     }
 
     public function updateSettings(Request $request, ActivityLogger $logger)

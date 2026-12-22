@@ -27,7 +27,7 @@ class ReferralService
 
     public function enabled(): bool
     {
-        return $this->settings()->enabled();
+        return $this->settings()->enabled() && $this->loyalty->enabled();
     }
 
     public function codeFor(User $user): string
@@ -97,7 +97,7 @@ class ReferralService
 
         $settings = $this->settings();
 
-        if (! $settings->enabled()) {
+        if (! $this->enabled()) {
             return null;
         }
 
@@ -186,6 +186,7 @@ class ReferralService
                 $order,
                 "عكس مكافأة الإحالة: إلغاء الطلب {$order->order_number}",
                 $createdBy,
+                allowNegative: true,
             );
         }
 
@@ -197,6 +198,7 @@ class ReferralService
                 $order,
                 "عكس مكافأة الإحالة: إلغاء الطلب {$order->order_number}",
                 $createdBy,
+                allowNegative: true,
             );
         }
 

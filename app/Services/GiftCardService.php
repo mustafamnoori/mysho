@@ -7,6 +7,7 @@ use App\Models\GiftCardSetting;
 use App\Models\GiftCardTransaction;
 use App\Models\Order;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -134,72 +135,74 @@ class GiftCardService
         }
 
         $requiredPoints = (int) ceil($amount / $pointValue);
-        $buyer = User::whereKey($buyer->id)->lockForUpdate()->firstOrFail();
-
-        if ((int) $buyer->loyalty_points < $requiredPoints) {
-            throw ValidationException::withMessages([
-                'amount' => 'رصيد نقاطك الحالي '.number_format((int) $buyer->loyalty_points).' نقطة لا يكفي لاستبدال هذه البطاقة، وتحتاج إلى '.number_format($requiredPoints).' نقطة.',
-            ]);
-        }
-
         $isSelf = ($data['send_to'] ?? 'gift') === 'self';
-
-        $recipientEmail = $isSelf
-            ? strtolower(trim((string) $buyer->email))
-            : strtolower(trim((string) $data['recipient_email']));
-
-        $recipientName = $isSelf
-            ? (string) $buyer->name
-            : trim((string) $data['recipient_name']);
-
-        $recipientUser = $isSelf
-            ? $buyer
-            : User::whereRaw('LOWER(email) = ?', [$recipientEmail])->first();
-
-        $senderName = trim((string) ($data['sender_name'] ?? ''));
-        $senderName = $senderName !== '' ? $senderName : (string) $buyer->name;
-
-        $message = trim((string) ($data['message'] ?? ''));
-        $message = $message !== '' ? $message : null;
-
-        $expiryDays = max(0, (int) $this->settings()->expiry_days);
+        $buyerId = $buyer->id;
+        $expiryDays = max(0, (int) $settings->expiry_days);
         $expiresAt = $expiryDays > 0 ? now()->addDays($expiryDays)->endOfDay() : null;
 
-        $card = GiftCard::create([
-            'code' => GiftCard::generateCode(),
-            'initial_balance' => $amount,
-            'balance' => $amount,
-            'status' => GiftCard::STATUS_ACTIVE,
-            'purchaser_id' => $buyer->id,
-            'recipient_user_id' => $recipientUser?->id,
-            'recipient_name' => $recipientName,
-            'recipient_email' => $recipientEmail,
-            'sender_name' => $senderName,
-            'message' => $message,
-            'expires_at' => $expiresAt,
-        ]);
+        return DB::transaction(function () use ($buyerId, $requiredPoints, $isSelf, $data, $amount, $expiresAt) {
+            $buyer = User::whereKey($buyerId)->lockForUpdate()->firstOrFail();
 
-        $this->loyalty->addPoints(
-            $buyer,
-            -$requiredPoints,
-            'gift_card',
-            null,
-            'استبدال '.number_format($requiredPoints).' نقطة مقابل بطاقة هدايا بقيمة '.number_format($amount, 0).' د.ع',
-            $buyer->id,
-        );
+            if ((int) $buyer->loyalty_points < $requiredPoints) {
+                throw ValidationException::withMessages([
+                    'amount' => 'رصيد نقاطك الحالي '.number_format((int) $buyer->loyalty_points).' نقطة لا يكفي لاستبدال هذه البطاقة، وتحتاج إلى '.number_format($requiredPoints).' نقطة.',
+                ]);
+            }
 
-        $card->transactions()->create([
-            'user_id' => $buyer->id,
-            'type' => 'purchase',
-            'amount' => $amount,
-            'balance_after' => $amount,
-            'description' => $isSelf
-                ? 'إصدار بطاقة هدايا للاستخدام الشخصي'
-                : 'إصدار بطاقة هدايا وإرسالها إلى '.$recipientName,
-            'created_by' => $buyer->id,
-        ]);
+            $recipientEmail = $isSelf
+                ? strtolower(trim((string) $buyer->email))
+                : strtolower(trim((string) $data['recipient_email']));
 
-        return $card;
+            $recipientName = $isSelf
+                ? (string) $buyer->name
+                : trim((string) $data['recipient_name']);
+
+            $recipientUser = $isSelf
+                ? $buyer
+                : User::whereRaw('LOWER(email) = ?', [$recipientEmail])->first();
+
+            $senderName = trim((string) ($data['sender_name'] ?? ''));
+            $senderName = $senderName !== '' ? $senderName : (string) $buyer->name;
+
+            $message = trim((string) ($data['message'] ?? ''));
+            $message = $message !== '' ? $message : null;
+
+            $card = GiftCard::create([
+                'code' => GiftCard::generateCode(),
+                'initial_balance' => $amount,
+                'balance' => $amount,
+                'status' => GiftCard::STATUS_ACTIVE,
+                'purchaser_id' => $buyer->id,
+                'recipient_user_id' => $recipientUser?->id,
+                'recipient_name' => $recipientName,
+                'recipient_email' => $recipientEmail,
+                'sender_name' => $senderName,
+                'message' => $message,
+                'expires_at' => $expiresAt,
+            ]);
+
+            $this->loyalty->addPoints(
+                $buyer,
+                -$requiredPoints,
+                'gift_card',
+                null,
+                'استبدال '.number_format($requiredPoints).' نقطة مقابل بطاقة هدايا بقيمة '.number_format($amount, 0).' د.ع',
+                $buyer->id,
+            );
+
+            $card->transactions()->create([
+                'user_id' => $buyer->id,
+                'type' => 'purchase',
+                'amount' => $amount,
+                'balance_after' => $amount,
+                'description' => $isSelf
+                    ? 'إصدار بطاقة هدايا للاستخدام الشخصي'
+                    : 'إصدار بطاقة هدايا وإرسالها إلى '.$recipientName,
+                'created_by' => $buyer->id,
+            ]);
+
+            return $card;
+        });
     }
 
     /**
