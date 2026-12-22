@@ -766,6 +766,64 @@ if (pointsWidget) {
 })();
 
 /* --------------------------------------------------------------------------
+   لوحة الإدارة: نموذج الموظف (تغيير الدور وتحديد الصلاحيات الافتراضية)
+   -------------------------------------------------------------------------- */
+
+(() => {
+    const form = document.querySelector('[data-staff-form]');
+
+    if (! form) {
+        return;
+    }
+
+    const roleSelect = form.querySelector('[data-staff-role]');
+    const permissionsBox = form.querySelector('[data-staff-permissions]');
+    const adminNote = form.querySelector('[data-staff-admin-note]');
+    const checkboxes = Array.from(form.querySelectorAll('[data-permission-checkbox]'));
+    const descriptions = Array.from(form.querySelectorAll('[data-role-description]'));
+
+    if (! roleSelect) {
+        return;
+    }
+
+    let defaults = {};
+
+    try {
+        defaults = JSON.parse(form.dataset.roleDefaults || '{}');
+    } catch (error) {
+        defaults = {};
+    }
+
+    const syncRole = (resetPermissions) => {
+        const role = roleSelect.value;
+        const isAdmin = role === 'admin';
+
+        if (permissionsBox) {
+            permissionsBox.hidden = isAdmin;
+        }
+
+        if (adminNote) {
+            adminNote.hidden = ! isAdmin;
+        }
+
+        descriptions.forEach((description) => {
+            description.hidden = description.dataset.roleDescription !== role;
+        });
+
+        if (resetPermissions && ! isAdmin) {
+            const allowed = new Set(Array.isArray(defaults[role]) ? defaults[role] : []);
+
+            checkboxes.forEach((checkbox) => {
+                checkbox.checked = allowed.has(checkbox.value);
+            });
+        }
+    };
+
+    roleSelect.addEventListener('change', () => syncRole(true));
+    syncRole(false);
+})();
+
+/* --------------------------------------------------------------------------
    دفتر العناوين: اختيار عنوان محفوظ أو إدخال عنوان جديد في صفحة الدفع
    -------------------------------------------------------------------------- */
 

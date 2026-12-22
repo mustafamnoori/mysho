@@ -27,76 +27,131 @@
             </button>
         </div>
 
+        @php
+            $adminUser = auth()->user();
+        @endphp
+
         <!-- روابط القائمة -->
         <nav data-admin-sidebar-nav aria-label="قائمة لوحة التحكم" class="admin-sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-1">
             <a href="{{ route('admin.dashboard') }}" class="modern-admin-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
                 <i class="fa-solid fa-chart-pie w-5 text-center"></i> الإحصائيات
             </a>
-            <a href="{{ route('admin.products.index') }}" class="modern-admin-link {{ request()->routeIs('admin.products.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-box-open w-5 text-center"></i> المنتجات
-                @if($adminLowStockCount > 0)
-                    <span data-low-stock-badge class="ms-auto inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-amber-950 shadow-sm" title="منتجات منخفضة المخزون">
-                        <span class="h-1.5 w-1.5 rounded-full bg-amber-900"></span>
-                        {{ $adminLowStockCount }}
-                    </span>
+
+            @if($adminUser->hasAnyPermission(['orders.view', 'reports.view', 'activity.view']))
+                <p class="px-3 pb-1 pt-4 text-[11px] font-extrabold text-gray-400 dark:text-gray-500">الطلبات والتقارير</p>
+                @if($adminUser->hasPermission('orders.view'))
+                    <a href="{{ route('admin.orders.index') }}" class="modern-admin-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-shopping-bag w-5 text-center"></i> الطلبات
+                        @if($adminUnreadOrdersCount > 0)
+                            <span data-unread-orders-badge class="ms-auto inline-flex items-center gap-1 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold text-white shadow-sm ring-2 ring-white/80 dark:ring-gray-900" title="طلبات جديدة غير مقروءة">
+                                <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                                {{ $adminUnreadOrdersCount }}
+                            </span>
+                        @endif
+                    </a>
                 @endif
-            </a>
-            <a href="{{ route('admin.orders.index') }}" class="modern-admin-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-shopping-bag w-5 text-center"></i> الطلبات
-                @if($adminUnreadOrdersCount > 0)
-                    <span data-unread-orders-badge class="ms-auto inline-flex items-center gap-1 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-extrabold text-white shadow-sm ring-2 ring-white/80 dark:ring-gray-900" title="طلبات جديدة غير مقروءة">
-                        <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
-                        {{ $adminUnreadOrdersCount }}
-                    </span>
+                @if($adminUser->hasPermission('activity.view'))
+                    <a href="{{ route('admin.activity.index') }}" class="modern-admin-link {{ request()->routeIs('admin.activity.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-clock-rotate-left w-5 text-center"></i> سجل النشاطات
+                    </a>
                 @endif
-            </a>
-            <a href="{{ route('admin.activity.index') }}" class="modern-admin-link {{ request()->routeIs('admin.activity.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-clock-rotate-left w-5 text-center"></i> سجل النشاطات
-            </a>
-            <a href="{{ route('admin.reports.index') }}" class="modern-admin-link {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-file-export w-5 text-center"></i> التقارير والتصدير
-            </a>
-            <a href="{{ route('admin.categories.index') }}" class="modern-admin-link {{ request()->routeIs('admin.categories.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-tags w-5 text-center"></i> التصنيفات
-            </a>
-            <a href="{{ route('admin.banners.index') }}" class="modern-admin-link {{ request()->routeIs('admin.banners.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-image w-5 text-center"></i> البانرات
-            </a>
-            <a href="{{ route('admin.pages.index') }}" class="modern-admin-link {{ request()->routeIs('admin.pages.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-file-lines w-5 text-center"></i> صفحات المحتوى
-            </a>
-            <a href="{{ route('admin.faqs.index') }}" class="modern-admin-link {{ request()->routeIs('admin.faqs.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-circle-question w-5 text-center"></i> الأسئلة الشائعة
-            </a>
-            <a href="{{ route('admin.messages.index') }}" class="modern-admin-link {{ request()->routeIs('admin.messages.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-envelope-open-text w-5 text-center"></i> رسائل التواصل
-                @if(($adminUnreadMessagesCount ?? 0) > 0)
-                    <span class="ms-auto inline-flex items-center gap-1 rounded-full bg-sky-500 px-2 py-0.5 text-[11px] font-extrabold text-white shadow-sm" title="رسائل تواصل غير مقروءة">
-                        {{ $adminUnreadMessagesCount }}
-                    </span>
+                @if($adminUser->hasPermission('reports.view'))
+                    <a href="{{ route('admin.reports.index') }}" class="modern-admin-link {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-file-export w-5 text-center"></i> التقارير والتصدير
+                    </a>
                 @endif
-            </a>
-            <a href="{{ route('admin.coupons.index') }}" class="modern-admin-link {{ request()->routeIs('admin.coupons.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-ticket w-5 text-center"></i> الكوبونات
-            </a>
-            <a href="{{ route('admin.loyalty.index') }}" class="modern-admin-link {{ request()->routeIs('admin.loyalty.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-coins w-5 text-center"></i> نقاط الولاء
-            </a>
-            <a href="{{ route('admin.referrals.index') }}" class="modern-admin-link {{ request()->routeIs('admin.referrals.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-user-plus w-5 text-center"></i> برنامج الإحالة
-            </a>
-            <a href="{{ route('admin.gift-cards.index') }}" class="modern-admin-link {{ request()->routeIs('admin.gift-cards.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-gift w-5 text-center"></i> بطاقات الهدايا
-            </a>
-            <a href="{{ route('admin.shipping.index') }}" class="modern-admin-link {{ request()->routeIs('admin.shipping.*') ? 'active' : '' }}">
-                <i class="fa-solid fa-truck-fast w-5 text-center"></i> أسعار التوصيل
-            </a>
-            <a href="{{ route('admin.settings.seo') }}" class="modern-admin-link {{ request()->routeIs('admin.settings.seo*') ? 'active' : '' }}">
-                <i class="fa-solid fa-magnifying-glass-chart w-5 text-center"></i> تحسين محركات البحث
-            </a>
-            <a href="{{ route('admin.settings.mail') }}" class="modern-admin-link {{ request()->routeIs('admin.settings.mail*') || request()->routeIs('admin.settings.whatsapp*') ? 'active' : '' }}">
-                <i class="fa-solid fa-bell w-5 text-center"></i> إعدادات الإشعارات
-            </a>
+            @endif
+
+            @if($adminUser->hasAnyPermission(['products.view', 'categories.view', 'shipping.view']))
+                <p class="px-3 pb-1 pt-4 text-[11px] font-extrabold text-gray-400 dark:text-gray-500">المنتجات والمخزون</p>
+                @if($adminUser->hasPermission('products.view'))
+                    <a href="{{ route('admin.products.index') }}" class="modern-admin-link {{ request()->routeIs('admin.products.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-box-open w-5 text-center"></i> المنتجات
+                        @if($adminLowStockCount > 0)
+                            <span data-low-stock-badge class="ms-auto inline-flex items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-amber-950 shadow-sm" title="منتجات منخفضة المخزون">
+                                <span class="h-1.5 w-1.5 rounded-full bg-amber-900"></span>
+                                {{ $adminLowStockCount }}
+                            </span>
+                        @endif
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('categories.view'))
+                    <a href="{{ route('admin.categories.index') }}" class="modern-admin-link {{ request()->routeIs('admin.categories.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-tags w-5 text-center"></i> التصنيفات
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('shipping.view'))
+                    <a href="{{ route('admin.shipping.index') }}" class="modern-admin-link {{ request()->routeIs('admin.shipping.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-truck-fast w-5 text-center"></i> أسعار التوصيل
+                    </a>
+                @endif
+            @endif
+
+            @if($adminUser->hasAnyPermission(['coupons.view', 'loyalty.view', 'referrals.view', 'gift_cards.view']))
+                <p class="px-3 pb-1 pt-4 text-[11px] font-extrabold text-gray-400 dark:text-gray-500">التسويق والعروض</p>
+                @if($adminUser->hasPermission('coupons.view'))
+                    <a href="{{ route('admin.coupons.index') }}" class="modern-admin-link {{ request()->routeIs('admin.coupons.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-ticket w-5 text-center"></i> الكوبونات
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('loyalty.view'))
+                    <a href="{{ route('admin.loyalty.index') }}" class="modern-admin-link {{ request()->routeIs('admin.loyalty.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-coins w-5 text-center"></i> نقاط الولاء
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('referrals.view'))
+                    <a href="{{ route('admin.referrals.index') }}" class="modern-admin-link {{ request()->routeIs('admin.referrals.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-user-plus w-5 text-center"></i> برنامج الإحالة
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('gift_cards.view'))
+                    <a href="{{ route('admin.gift-cards.index') }}" class="modern-admin-link {{ request()->routeIs('admin.gift-cards.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-gift w-5 text-center"></i> بطاقات الهدايا
+                    </a>
+                @endif
+            @endif
+
+            @if($adminUser->hasAnyPermission(['content.view', 'messages.view', 'seo.view', 'notifications.view']))
+                <p class="px-3 pb-1 pt-4 text-[11px] font-extrabold text-gray-400 dark:text-gray-500">المحتوى والإعدادات</p>
+                @if($adminUser->hasPermission('content.view'))
+                    <a href="{{ route('admin.banners.index') }}" class="modern-admin-link {{ request()->routeIs('admin.banners.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-image w-5 text-center"></i> البانرات
+                    </a>
+                    <a href="{{ route('admin.pages.index') }}" class="modern-admin-link {{ request()->routeIs('admin.pages.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-file-lines w-5 text-center"></i> صفحات المحتوى
+                    </a>
+                    <a href="{{ route('admin.faqs.index') }}" class="modern-admin-link {{ request()->routeIs('admin.faqs.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-circle-question w-5 text-center"></i> الأسئلة الشائعة
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('messages.view'))
+                    <a href="{{ route('admin.messages.index') }}" class="modern-admin-link {{ request()->routeIs('admin.messages.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-envelope-open-text w-5 text-center"></i> رسائل التواصل
+                        @if(($adminUnreadMessagesCount ?? 0) > 0)
+                            <span class="ms-auto inline-flex items-center gap-1 rounded-full bg-sky-500 px-2 py-0.5 text-[11px] font-extrabold text-white shadow-sm" title="رسائل تواصل غير مقروءة">
+                                {{ $adminUnreadMessagesCount }}
+                            </span>
+                        @endif
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('seo.view'))
+                    <a href="{{ route('admin.settings.seo') }}" class="modern-admin-link {{ request()->routeIs('admin.settings.seo*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-magnifying-glass-chart w-5 text-center"></i> تحسين محركات البحث
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('notifications.view'))
+                    <a href="{{ route('admin.settings.mail') }}" class="modern-admin-link {{ request()->routeIs('admin.settings.mail*') || request()->routeIs('admin.settings.whatsapp*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-bell w-5 text-center"></i> إعدادات الإشعارات
+                    </a>
+                @endif
+            @endif
+
+            @if($adminUser->hasPermission('staff.view'))
+                <p class="px-3 pb-1 pt-4 text-[11px] font-extrabold text-gray-400 dark:text-gray-500">إدارة اللوحة</p>
+                <a href="{{ route('admin.staff.index') }}" class="modern-admin-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}">
+                    <i class="fa-solid fa-user-shield w-5 text-center"></i> الموظفون والصلاحيات
+                </a>
+            @endif
         </nav>
 
         <!-- زر العودة للمتجر -->
@@ -218,7 +273,7 @@
                 <div class="flex items-center gap-3 border-r border-gray-200 dark:border-gray-700 pr-4">
                     <div class="text-left hidden md:block">
                         <p class="text-sm font-bold text-gray-800 dark:text-white">{{ auth()->user()->name }}</p>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">مدير النظام</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ auth()->user()->role_label }}</p>
                     </div>
                     <div class="w-10 h-10 rounded-full bg-sheinPink text-white flex items-center justify-center font-bold text-lg shadow-sm">
                         {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}

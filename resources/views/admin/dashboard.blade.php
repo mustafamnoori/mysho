@@ -8,13 +8,15 @@
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">مرحباً بك مجدداً 👋</h1>
             <p class="text-gray-500 dark:text-gray-400 mt-2">إليك نظرة سريعة على أداء متجرك اليوم.</p>
         </div>
-        <a href="{{ route('admin.products.create') }}" class="bg-sheinPink hover:bg-red-600 text-white px-6 py-3 rounded-xl font-bold transition-all duration-300 hover:-translate-y-0.5 shadow-lg shadow-red-500/20 flex items-center gap-2">
-            <i class="fa-solid fa-plus"></i> إضافة منتج سريع
-        </a>
+        @if($canManageProducts)
+            <a href="{{ route('admin.products.create') }}" class="bg-sheinPink hover:bg-red-600 text-white px-6 py-3 rounded-xl font-bold transition-all duration-300 hover:-translate-y-0.5 shadow-lg shadow-red-500/20 flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i> إضافة منتج سريع
+            </a>
+        @endif
     </div>
 
     <!-- تنبيه المنتجات منخفضة المخزون -->
-    @if($lowStockProducts->isNotEmpty())
+    @if($canViewProducts && $lowStockProducts->isNotEmpty())
         <div id="low-stock" data-low-stock-alert class="mb-8 rounded-2xl border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-900/10 p-5 md:p-6 scroll-mt-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div class="flex items-center gap-3">
@@ -58,6 +60,7 @@
 
     <!-- بطاقات الإحصائيات -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        @if($canViewOrders)
         <!-- المبيعات -->
         <div class="modern-admin-card p-6 relative overflow-hidden group transition-all duration-300 hover:-translate-y-1">
             <div class="absolute top-0 right-0 w-24 h-24 bg-green-50 dark:bg-green-900/20 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
@@ -86,6 +89,9 @@
             </div>
         </div>
 
+        @endif
+
+        @if($canViewProducts)
         <!-- المنتجات -->
         <div class="modern-admin-card p-6 relative overflow-hidden group transition-all duration-300 hover:-translate-y-1">
             <div class="absolute top-0 right-0 w-24 h-24 bg-yellow-50 dark:bg-yellow-900/20 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
@@ -100,6 +106,9 @@
             </div>
         </div>
 
+        @endif
+
+        @if($canViewOrders)
         <!-- العملاء -->
         <div class="modern-admin-card p-6 relative overflow-hidden group transition-all duration-300 hover:-translate-y-1">
             <div class="absolute top-0 right-0 w-24 h-24 bg-purple-50 dark:bg-purple-900/20 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
@@ -113,8 +122,18 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
 
+    @if(! $canViewOrders && ! $canViewProducts)
+        <div class="modern-admin-card p-8 text-center">
+            <i class="fa-solid fa-hand-sparkles mb-4 block text-4xl text-sheinPink"></i>
+            <h2 class="text-xl font-extrabold text-gray-900 dark:text-white">مرحباً بك في لوحة التحكم</h2>
+            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">استخدم القائمة الجانبية للوصول إلى الأقسام المتاحة ضمن صلاحياتك.</p>
+        </div>
+    @endif
+
+    @if($canViewOrders)
     <!-- أحدث الطلبات -->
     <div class="modern-admin-card p-6">
         <div class="flex flex-wrap justify-between items-center gap-3 mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
@@ -174,4 +193,5 @@
             </div>
         @endif
     </div>
+    @endif
 @endsection

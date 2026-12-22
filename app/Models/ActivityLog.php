@@ -64,6 +64,10 @@ class ActivityLog extends Model
     {
         return [
             'name' => 'الاسم',
+            'email' => 'البريد الإلكتروني',
+            'phone' => 'الهاتف',
+            'role' => 'الدور',
+            'permissions' => 'الصلاحيات',
             'slug' => 'الرابط',
             'description' => 'الوصف',
             'price' => 'السعر',

@@ -50,6 +50,15 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (Auth::user()?->is_active === false) {
+            Auth::logout();
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'email' => 'تم تعطيل هذا الحساب. تواصل مع إدارة المتجر.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

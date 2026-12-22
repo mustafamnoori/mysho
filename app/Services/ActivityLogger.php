@@ -168,6 +168,28 @@ class ActivityLogger
             return $value ? 'نعم' : 'لا';
         }
 
+        if ($field === 'role' && is_string($value)) {
+            return (string) (config("permissions.role_labels.$value") ?? $value);
+        }
+
+        if ($field === 'permissions') {
+            $decoded = is_array($value) ? $value : json_decode((string) $value, true);
+
+            if (! is_array($decoded)) {
+                return null;
+            }
+
+            $labels = [];
+
+            foreach (config('permissions.groups', []) as $group) {
+                $labels += $group['permissions'] ?? [];
+            }
+
+            $names = array_map(fn ($key) => $labels[$key] ?? (string) $key, $decoded);
+
+            return $names === [] ? 'بدون صلاحيات إضافية' : Str::limit(implode('، ', $names), 160, '…');
+        }
+
         if (is_array($value) || (is_string($value) && $this->looksLikeJson($value))) {
             $decoded = is_array($value) ? $value : json_decode($value, true);
 

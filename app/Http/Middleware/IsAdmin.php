@@ -9,14 +9,19 @@ use Symfony\Component\HttpFoundation\Response;
 
 class IsAdmin
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $permission = null): Response
     {
-        // التحقق: هل المستخدم مسجل دخول؟ وهل صلاحيته admin؟
-        if (Auth::check() && Auth::user()->role === 'admin') {
-            return $next($request);
+        $user = Auth::user();
+
+        // يجب أن يكون المستخدم موظفاً نشطاً (أو مديراً) للوصول إلى لوحة التحكم.
+        if (! $user || ! $user->isStaff() || ! $user->is_active) {
+            abort(403, 'عذراً، هذا القسم مخصص لإدارة المتجر فقط.');
         }
 
-        // إذا لم يكن مشرفاً، اظهر له خطأ 403 (ممنوع الدخول)
-        abort(403, 'عذراً، هذا القسم مخصص لإدارة المتجر فقط.');
+        if ($permission && ! $user->hasPermission($permission)) {
+            abort(403, 'عذراً، ليس لديك صلاحية للوصول إلى هذا القسم.');
+        }
+
+        return $next($request);
     }
 }
