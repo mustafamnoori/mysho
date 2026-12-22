@@ -570,6 +570,7 @@ const shippingDisplay = document.getElementById('shipping_cost_display');
 const grandTotalDisplay = document.getElementById('grand_total_display');
 const checkoutBaseTotal = Number(document.body.dataset.checkoutBaseTotal || 0);
 const giftCardBalance = Number(document.body.dataset.giftCardBalance || 0);
+const freeShippingCoupon = document.body.dataset.couponFreeShipping === '1';
 const giftCardDiscountRow = document.querySelector('[data-gift-card-discount-row]');
 const giftCardDiscountDisplay = document.querySelector('[data-gift-card-discount-display]');
 const pointsWidget = document.querySelector('[data-points-widget]');
@@ -598,7 +599,8 @@ function renderCheckoutTotals() {
         return;
     }
 
-    const cost = currentShippingCost();
+    const rawCost = currentShippingCost();
+    const cost = freeShippingCoupon ? 0 : rawCost;
     const afterPoints = Math.max(0, checkoutBaseTotal - checkoutPointsDiscount);
     const beforeGiftCard = cost === null ? afterPoints : afterPoints + cost;
     const giftCardDiscount = Math.min(giftCardBalance, beforeGiftCard);
@@ -611,9 +613,13 @@ function renderCheckoutTotals() {
         giftCardDiscountDisplay.textContent = `- ${formatIQD(giftCardDiscount)}`;
     }
 
-    shippingDisplay.textContent = cost === null
-        ? 'اختر المحافظة'
-        : (cost === 0 ? 'مجاني' : formatIQD(cost));
+    if (freeShippingCoupon) {
+        shippingDisplay.textContent = 'مجاني (كوبون)';
+    } else {
+        shippingDisplay.textContent = cost === null
+            ? 'اختر المحافظة'
+            : (cost === 0 ? 'مجاني' : formatIQD(cost));
+    }
 
     grandTotalDisplay.textContent = formatIQD(Math.max(0, beforeGiftCard - giftCardDiscount));
 }
@@ -702,6 +708,62 @@ if (pointsWidget) {
 
     syncPoints(false);
 }
+
+/* --------------------------------------------------------------------------
+   لوحة الإدارة: حقول الكوبون الديناميكية (نوع الخصم ونطاق التطبيق)
+   -------------------------------------------------------------------------- */
+
+(() => {
+    const typeSelect = document.querySelector('[data-coupon-type]');
+
+    if (! typeSelect) {
+        return;
+    }
+
+    const valueField = document.querySelector('[data-coupon-value-field]');
+    const valueInput = document.querySelector('[data-coupon-value-input]');
+    const valueUnit = document.querySelector('[data-coupon-value-unit]');
+    const freeShippingHint = document.querySelector('[data-coupon-free-shipping-hint]');
+    const scopeSelect = document.querySelector('[data-coupon-scope]');
+    const scopePanels = Array.from(document.querySelectorAll('[data-coupon-scope-panel]'));
+
+    const syncType = () => {
+        const type = typeSelect.value;
+        const isFree = type === 'free_shipping';
+
+        if (valueField) {
+            valueField.hidden = isFree;
+        }
+
+        if (valueInput) {
+            valueInput.required = ! isFree;
+        }
+
+        if (valueUnit) {
+            valueUnit.textContent = type === 'percent' ? '%' : 'د.ع';
+        }
+
+        if (freeShippingHint) {
+            freeShippingHint.hidden = ! isFree;
+        }
+    };
+
+    const syncScope = () => {
+        if (! scopeSelect) {
+            return;
+        }
+
+        scopePanels.forEach((panel) => {
+            panel.hidden = panel.dataset.couponScopePanel !== scopeSelect.value;
+        });
+    };
+
+    typeSelect.addEventListener('change', syncType);
+    scopeSelect?.addEventListener('change', syncScope);
+
+    syncType();
+    syncScope();
+})();
 
 /* --------------------------------------------------------------------------
    دفتر العناوين: اختيار عنوان محفوظ أو إدخال عنوان جديد في صفحة الدفع

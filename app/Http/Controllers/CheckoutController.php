@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\ShippingZone;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\CouponService;
 use App\Services\GiftCardService;
 use App\Services\LoyaltyService;
 use App\Services\ReferralService;
@@ -63,6 +64,7 @@ class CheckoutController extends Controller
             'total' => $summary['subtotal'],
             'discount' => $summary['discount'],
             'couponCode' => $summary['couponCode'],
+            'couponFreeShipping' => $summary['couponFreeShipping'],
             'finalTotal' => $summary['total'],
             'shippingZones' => $shippingZones,
             'loyalty' => $loyalty,
@@ -75,7 +77,7 @@ class CheckoutController extends Controller
         ]);
     }
 
-    public function store(Request $request, CartService $cartService, StoreMailer $mailer, WhatsAppNotifier $whatsapp, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards)
+    public function store(Request $request, CartService $cartService, StoreMailer $mailer, WhatsAppNotifier $whatsapp, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards, CouponService $coupons)
     {
         $usingSavedAddress = $request->filled('address_id');
 
@@ -173,7 +175,7 @@ class CheckoutController extends Controller
         $giftCardCode = GiftCard::normalizeCode(is_string($giftCardInput) ? $giftCardInput : null);
 
         try {
-            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty, $giftCards, $giftCardCode) {
+            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty, $giftCards, $giftCardCode, $coupons) {
                 $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
 
                 $cartItems = $summary['cart'];
@@ -213,34 +215,34 @@ class CheckoutController extends Controller
                     }
 
                     $details['price'] = (float) $product->final_price;
+                    $details['category_id'] = $product->category_id;
                     $cartItems[$key] = $details;
                     $freshSubtotal += $details['price'] * $details['quantity'];
                 }
 
                 $freshSubtotal = round($freshSubtotal, 2);
                 $freshDiscount = 0.0;
+                $coupon = null;
+                $couponFreeShipping = false;
 
                 if ($summary['couponCode']) {
                     $coupon = Coupon::where('code', $summary['couponCode'])->lockForUpdate()->first();
 
-                    if (! $coupon || $coupon->isExhausted()) {
+                    if (! $coupon) {
                         throw new RuntimeException('عذراً، كود الخصم لم يعد صالحاً للاستخدام.');
                     }
 
-                    if ($coupon->isExpired()) {
-                        throw new RuntimeException('عذراً، كود الخصم منتهي الصلاحية.');
+                    $couponResult = $coupons->calculate($coupon, $cartItems, $freshSubtotal, (int) $user->id);
+
+                    if ($couponResult['error']) {
+                        throw new RuntimeException('عذراً، ' . $couponResult['error']);
                     }
 
-                    if ($freshSubtotal < (float) $coupon->min_order) {
-                        throw new RuntimeException('عذراً، لم يعد المجموع مؤهلاً للكوبون المستخدم.');
-                    }
-
-                    $freshDiscount = $coupon->discount_type === 'percent'
-                        ? round(($freshSubtotal * (float) $coupon->value) / 100, 2)
-                        : (float) $coupon->value;
-                    $freshDiscount = min($freshDiscount, $freshSubtotal);
-                    $coupon->increment('used_count');
+                    $freshDiscount = $couponResult['discount'];
+                    $couponFreeShipping = $couponResult['free_shipping'];
                 }
+
+                $effectiveShippingCost = $couponFreeShipping ? 0.0 : $shippingCost;
 
                 $payableBeforePoints = round(max(0, $freshSubtotal - $freshDiscount), 2);
                 $requestedPoints = max(0, (int) $request->input('points_to_redeem', 0));
@@ -292,7 +294,7 @@ class CheckoutController extends Controller
                 }
 
                 $earnedPoints = $loyalty->earnedFor(max(0, round($payableBeforePoints - $pointsDiscount, 2)), $loyaltySetting);
-                $grandTotal = round(max(0, $payableBeforePoints - $pointsDiscount) + $shippingCost, 2);
+                $grandTotal = round(max(0, $payableBeforePoints - $pointsDiscount) + $effectiveShippingCost, 2);
 
                 $giftCard = null;
                 $giftCardDiscount = 0.0;
@@ -343,7 +345,10 @@ class CheckoutController extends Controller
                     'status' => 'pending',
                     'shipping_address' => $shippingAddress,
                     'payment_method' => 'Cash on Delivery',
+                    'coupon_id' => $coupon?->id,
                     'coupon_code' => $summary['couponCode'],
+                    'coupon_discount' => $coupon ? $freshDiscount : null,
+                    'coupon_free_shipping' => $couponFreeShipping,
                     'gift_card_id' => $giftCard?->id,
                     'gift_card_code' => $giftCard?->code,
                     'gift_card_discount' => $giftCardDiscount,
@@ -352,6 +357,17 @@ class CheckoutController extends Controller
                     'points_redeemed' => $requestedPoints,
                     'points_discount' => $pointsDiscount,
                 ]);
+
+                if ($coupon) {
+                    $coupons->recordUsage(
+                        $coupon,
+                        $order,
+                        (int) $user->id,
+                        $freshDiscount,
+                        $couponFreeShipping,
+                        $couponFreeShipping ? $shippingCost : 0.0
+                    );
+                }
 
                 $order->recordStatusEvent('pending', 'تم استلام الطلب');
 

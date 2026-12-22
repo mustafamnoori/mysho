@@ -108,6 +108,12 @@
                     <span class="font-bold">- {{ number_format($couponDiscountValue, 0) }} د.ع</span>
                 </div>
             @endif
+            @if(($freeShippingDiscount ?? 0) > 0)
+                <div class="flex justify-between text-green-600">
+                    <span>شحن مجاني{{ $order->coupon_code ? ' (' . $order->coupon_code . ')' : '' }}:</span>
+                    <span class="font-bold">- {{ number_format($freeShippingDiscount, 0) }} د.ع</span>
+                </div>
+            @endif
             <div class="flex justify-between text-gray-600">
                 <span>تكلفة التوصيل ({{ $order->shipping_address['city'] ?? '' }}):</span>
                 <span class="font-bold">{{ number_format($shipping, 0) }} د.ع</span>

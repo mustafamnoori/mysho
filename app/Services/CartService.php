@@ -12,8 +12,12 @@ use App\Models\Product;
  */
 class CartService
 {
+    public function __construct(private CouponService $coupons)
+    {
+    }
+
     /**
-     * @return array{cart: array, notices: array, subtotal: float, discount: float, couponCode: ?string, total: float}
+     * @return array{cart: array, notices: array, subtotal: float, discount: float, couponCode: ?string, couponFreeShipping: bool, total: float}
      */
     public function summary(): array
     {
@@ -25,18 +29,19 @@ class CartService
         }
         $subtotal = round($subtotal, 2);
 
-        [$discount, $couponCode, $couponNotice] = $this->applyCoupon($subtotal);
+        [$discount, $couponCode, $couponNotice, $couponFreeShipping] = $this->applyCoupon($cart, $subtotal);
         if ($couponNotice) {
             $notices[] = $couponNotice;
         }
 
         return [
-            'cart'       => $cart,
-            'notices'    => $notices,
-            'subtotal'   => $subtotal,
-            'discount'   => $discount,
-            'couponCode' => $couponCode,
-            'total'      => round($subtotal - $discount, 2),
+            'cart'               => $cart,
+            'notices'            => $notices,
+            'subtotal'           => $subtotal,
+            'discount'           => $discount,
+            'couponCode'         => $couponCode,
+            'couponFreeShipping' => $couponFreeShipping,
+            'total'              => round($subtotal - $discount, 2),
         ];
     }
 
@@ -102,6 +107,7 @@ class CartService
                 'variant_id'    => $variant?->id,
                 'variant_label' => $variant?->label,
                 'name'          => $product->name,
+                'category_id'   => $product->category_id,
                 'quantity'      => $quantity,
                 'price'         => (float) $product->final_price,
                 'stock'         => $stock,
@@ -114,49 +120,31 @@ class CartService
         return [$fresh, $notices];
     }
 
-    private function applyCoupon(float $subtotal): array
+    private function applyCoupon(array $cart, float $subtotal): array
     {
-        // هنا كنا نقرأ الكوبون كمصفوفة، لكننا نقرأه الآن كنص
         $sessionCoupon = session()->get('coupon');
-        
+
         if (empty($sessionCoupon)) {
-            return [0.0, null, null];
+            return [0.0, null, null, false];
         }
 
-        // السطر المعدل: نبحث عن الكوبون باستخدام النص مباشرة
-        $coupon = Coupon::where('code', $sessionCoupon)->first();
+        $code = CouponService::normalizeCode(is_string($sessionCoupon) ? $sessionCoupon : null);
+        $coupon = Coupon::where('code', $code)->first();
 
         if (! $coupon) {
             session()->forget('coupon');
-            return [0.0, null, "كود الخصم غير صحيح أو تم حذفه."];
+
+            return [0.0, null, 'كود الخصم غير صحيح أو تم حذفه.', false];
         }
 
-        if ($coupon->isExpired()) {
+        $result = $this->coupons->calculate($coupon, $cart, $subtotal, auth()->id());
+
+        if ($result['error']) {
             session()->forget('coupon');
-            return [0.0, null, "تم إلغاء كود الخصم ({$coupon->code}) لأنه منتهي الصلاحية."];
+
+            return [0.0, null, "تم إلغاء كود الخصم ({$coupon->code}): {$result['error']}", false];
         }
 
-        if ($coupon->isExhausted()) {
-            session()->forget('coupon');
-            return [0.0, null, "تم إلغاء كود الخصم ({$coupon->code}) لأنه وصل للحد الأقصى للاستخدام."];
-        }
-
-        if ($subtotal < (float) $coupon->min_order) {
-            session()->forget('coupon');
-            return [0.0, null, "تم إلغاء كود الخصم ({$coupon->code}) لأن المجموع أقل من الحد الأدنى (" . number_format($coupon->min_order, 0) . " د.ع)."];
-        }
-
-        // حساب الخصم
-        $discount = 0.0;
-        if ($coupon->discount_type === 'percent') {
-            $discount = round(($subtotal * (float) $coupon->value) / 100, 2);
-        } else {
-            $discount = (float) $coupon->value;
-        }
-
-        // لا يجوز أن يتجاوز الخصم قيمة السلة نفسها
-        $discount = min($discount, $subtotal);
-
-        return [$discount, $coupon->code, null];
+        return [$result['discount'], $coupon->code, null, $result['free_shipping']];
     }
 }

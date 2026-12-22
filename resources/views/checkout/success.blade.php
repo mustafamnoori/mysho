@@ -54,6 +54,21 @@
                     @endforeach
                 </div>
 
+                @if($order->coupon_code && ((float) $order->coupon_discount > 0 || $order->coupon_free_shipping))
+                    <div class="mb-4 flex flex-col gap-2 rounded-xl border border-green-100 bg-green-50 p-4 text-sm dark:border-green-900/30 dark:bg-green-900/10 sm:flex-row sm:items-center sm:justify-between">
+                        <span class="font-bold text-green-700 dark:text-green-400">
+                            <i class="fa-solid fa-ticket ml-1"></i>
+                            تم تطبيق كوبون الخصم <span class="font-mono" dir="ltr">{{ $order->coupon_code }}</span>
+                            @if((float) $order->coupon_discount > 0)
+                                — خصم {{ number_format((float) $order->coupon_discount, 0) }} د.ع
+                            @endif
+                            @if($order->coupon_free_shipping)
+                                — شحن مجاني
+                            @endif
+                        </span>
+                    </div>
+                @endif
+
                 @if((int) $order->points_redeemed > 0 || (float) $order->points_discount > 0)
                     <div class="mb-4 flex flex-col gap-2 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm dark:border-emerald-900/30 dark:bg-emerald-900/10 sm:flex-row sm:items-center sm:justify-between">
                         <span class="font-bold text-emerald-700 dark:text-emerald-400">

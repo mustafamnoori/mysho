@@ -217,6 +217,41 @@
                             </div>
                         @endif
 
+                        <div class="mb-6 rounded-xl border border-gray-100 bg-sheinLight/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200"><i class="fa-solid fa-ticket ml-1 text-sheinPink"></i> كود الخصم</h3>
+                                @if($couponCode)
+                                    <button type="submit"
+                                            formaction="{{ route('cart.removeCoupon') }}"
+                                            formmethod="POST"
+                                            class="text-xs font-bold text-red-500 hover:underline">
+                                        إزالة الكوبون
+                                    </button>
+                                @endif
+                            </div>
+                            @if($couponCode)
+                                <div class="mt-3 flex flex-wrap items-center gap-2">
+                                    <span class="rounded-lg border border-green-200 bg-green-50 px-3 py-1.5 text-sm font-extrabold tracking-wider text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400" dir="ltr">{{ $couponCode }}</span>
+                                    @if(!empty($couponFreeShipping))
+                                        <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700 dark:bg-green-900/30 dark:text-green-300"><i class="fa-solid fa-truck-fast ml-1"></i> شحن مجاني</span>
+                                    @endif
+                                </div>
+                            @else
+                                <div class="mt-3 flex gap-2">
+                                    <input type="text" name="code" value="{{ old('code') }}" placeholder="أدخل كود الخصم" dir="ltr"
+                                           class="w-full rounded-xl border-2 {{ $errors->has('code') ? 'border-red-500' : 'border-transparent' }} bg-white p-3 text-sm font-bold uppercase outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
+                                    <button type="submit"
+                                            formaction="{{ route('cart.applyCoupon') }}"
+                                            formmethod="POST"
+                                            class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-black dark:bg-gray-700 dark:hover:bg-gray-600">
+                                        تطبيق
+                                    </button>
+                                </div>
+                            @endif
+                            <x-input-error :messages="$errors->get('code')" class="mt-2" />
+                            <p class="mt-2 text-[11px] leading-5 text-gray-500 dark:text-gray-400">أدخل كود خصم لتطبيقه على الطلب قبل التأكيد.</p>
+                        </div>
+
                         @if($giftCardApplied)
                             <div class="mb-6 rounded-xl border border-rose-200/80 bg-rose-50/70 p-4 dark:border-rose-900/30 dark:bg-rose-900/10">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -302,6 +337,13 @@
                             <div class="flex justify-between text-green-600 dark:text-green-400">
                                 <span>الخصم ({{ $couponCode }})</span>
                                 <span class="font-bold">- {{ number_format($discount, 0) }} د.ع</span>
+                            </div>
+                        @endif
+
+                        @if(!empty($couponFreeShipping))
+                            <div class="flex justify-between text-green-600 dark:text-green-400">
+                                <span>الكوبون ({{ $couponCode }})</span>
+                                <span class="font-bold">شحن مجاني</span>
                             </div>
                         @endif
 

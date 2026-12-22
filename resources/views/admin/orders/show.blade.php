@@ -50,6 +50,16 @@
  <div class="bg-sheinLight dark:bg-gray-900/50 p-5 rounded-xl border border-gray-100 dark:border-gray-700">
  <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-3"><i class="fa-solid fa-credit-card text-sheinPink ml-2"></i> بيانات الدفع</h2>
  <p class="mb-1 text-sm"><span class="text-gray-500">طريقة الدفع:</span> {{ $order->payment_method }}</p>
+ @if($order->coupon_code)
+ <p class="mb-1 text-sm"><span class="text-gray-500">كوبون الخصم:</span> <strong dir="ltr">{{ $order->coupon_code }}</strong>
+ @if((float) $order->coupon_discount > 0)
+ <span class="font-bold text-green-600 dark:text-green-400">(- {{ number_format((float) $order->coupon_discount, 0) }} د.ع)</span>
+ @endif
+ @if($order->coupon_free_shipping)
+ <span class="font-bold text-green-600 dark:text-green-400">(شحن مجاني)</span>
+ @endif
+ </p>
+ @endif
  @if((float) $order->points_discount > 0)
  <p class="mb-1 text-sm"><span class="text-gray-500">خصم النقاط:</span> <span class="font-bold text-emerald-600 dark:text-emerald-400">- {{ number_format((float) $order->points_discount, 0) }} د.ع</span> ({{ number_format((int) $order->points_redeemed) }} نقطة)</p>
  @endif

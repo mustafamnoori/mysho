@@ -87,8 +87,13 @@
                         
                         <div class="mb-6">
                             @if($couponCode)
-                                <div class="flex justify-between items-center bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 rounded-xl">
-                                    <span class="text-green-700 dark:text-green-400 font-bold text-sm"><i class="fa-solid fa-tag ml-1"></i> {{ $couponCode }}</span>
+                                <div class="flex justify-between items-center bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-3 rounded-xl gap-2">
+                                    <div class="min-w-0">
+                                        <span class="block text-green-700 dark:text-green-400 font-bold text-sm" dir="ltr"><i class="fa-solid fa-tag ml-1"></i> {{ $couponCode }}</span>
+                                        @if(!empty($couponFreeShipping))
+                                            <span class="mt-0.5 block text-[11px] font-bold text-green-600 dark:text-green-300"><i class="fa-solid fa-truck-fast ml-1"></i> شحن مجاني على هذا الطلب</span>
+                                        @endif
+                                    </div>
                                     <form action="{{ route('cart.removeCoupon') }}" method="POST">
                                         @csrf
                                         <button type="submit" class="text-red-500 text-sm hover:underline font-bold">إزالة</button>

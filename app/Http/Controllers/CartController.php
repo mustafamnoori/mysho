@@ -7,6 +7,7 @@ use App\Models\GiftCard;
 use App\Models\LoyaltySetting;
 use App\Models\Product;
 use App\Services\CartService;
+use App\Services\CouponService;
 use App\Services\GiftCardService;
 use Illuminate\Http\Request;
 
@@ -30,6 +31,7 @@ class CartController extends Controller
             'total'      => $summary['subtotal'],
             'discount'   => $summary['discount'],
             'couponCode' => $summary['couponCode'],
+            'couponFreeShipping' => $summary['couponFreeShipping'],
             'finalTotal' => $summary['total'],
             'loyaltySetting' => LoyaltySetting::current(),
             'giftCard'   => $giftCard,
@@ -141,33 +143,41 @@ class CartController extends Controller
     }
 
     // تطبيق الكوبون
-    public function applyCoupon(Request $request, CartService $cartService)
+    public function applyCoupon(Request $request, CartService $cartService, CouponService $coupons)
     {
-        $request->validate(['code' => 'required|string']);
+        $request->validate([
+            'code' => 'required|string',
+        ], [
+            'code.required' => 'أدخل كود الخصم أولاً.',
+        ], [
+            'code' => 'كود الخصم',
+        ]);
 
-        $coupon = Coupon::where('code', strtoupper(trim($request->code)))->first();
+        $code = CouponService::normalizeCode($request->input('code'));
+        $coupon = Coupon::where('code', $code)->first();
 
         if (! $coupon) {
             return redirect()->back()->withInput()->withErrors(['code' => 'كود الخصم غير صحيح.']);
         }
 
-        if ($coupon->isExpired()) {
-            return redirect()->back()->withInput()->withErrors(['code' => 'هذا الكوبون منتهي الصلاحية.']);
-        }
+        $summary = $cartService->summary();
+        $result = $coupons->calculate($coupon, $summary['cart'], (float) $summary['subtotal'], auth()->id());
 
-        if ($coupon->isExhausted()) {
-            return redirect()->back()->withInput()->withErrors(['code' => 'تم استخدام هذا الكوبون بالحد الأقصى المسموح.']);
-        }
-
-        $subtotal = $cartService->summary()['subtotal'];
-
-        if ($subtotal < (float) $coupon->min_order) {
-            return redirect()->back()->withInput()->withErrors(['code' => 'الحد الأدنى للطلب لاستخدام هذا الكوبون هو ' . number_format((float) $coupon->min_order, 0) . ' د.ع']);
+        if ($result['error']) {
+            return redirect()->back()->withInput()->withErrors(['code' => $result['error']]);
         }
 
         session()->put('coupon', $coupon->code);
 
-        return redirect()->back()->with('success', 'تم تطبيق كود الخصم بنجاح!');
+        if ($result['free_shipping']) {
+            $message = 'تم تطبيق كود الخصم بنجاح! شحن مجاني على طلبك.';
+        } elseif ($result['discount'] > 0) {
+            $message = 'تم تطبيق كود الخصم بنجاح! خصم بقيمة ' . number_format($result['discount'], 0) . ' د.ع.';
+        } else {
+            $message = 'تم تطبيق كود الخصم بنجاح!';
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     // إزالة الكوبون

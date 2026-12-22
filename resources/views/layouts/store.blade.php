@@ -12,7 +12,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     
 </head>
-<body data-checkout-base-total="{{ isset($finalTotal) ? (float) $finalTotal : 0 }}" data-gift-card-balance="{{ isset($giftCard) && $giftCard ? (float) $giftCard->balance : 0 }}" class="modern-store-main bg-white dark:bg-sheinDark font-sans text-gray-800 dark:text-gray-200 flex flex-col min-h-screen transition-colors duration-300">
+<body data-checkout-base-total="{{ isset($finalTotal) ? (float) $finalTotal : 0 }}" data-gift-card-balance="{{ isset($giftCard) && $giftCard ? (float) $giftCard->balance : 0 }}" data-coupon-free-shipping="{{ ! empty($couponFreeShipping) ? '1' : '0' }}" class="modern-store-main bg-white dark:bg-sheinDark font-sans text-gray-800 dark:text-gray-200 flex flex-col min-h-screen transition-colors duration-300">
 
     <nav class="modern-store-nav sticky top-0 z-50 border-b shadow-[0_2px_20px_rgba(15,23,42,0.04)]">
         <div class="container mx-auto px-3 py-2.5 sm:px-4 flex justify-between items-center gap-2 sm:gap-4">

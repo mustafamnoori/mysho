@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\ActivityLogger;
+use App\Services\CouponService;
 use App\Services\GiftCardService;
 use App\Services\LoyaltyService;
 use App\Services\ReferralService;
@@ -80,7 +80,7 @@ class AdminOrderController extends Controller
     }
 
     // تحديث حالة الطلب
-    public function updateStatus(Request $request, Order $order, StoreMailer $mailer, WhatsAppNotifier $whatsapp, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards)
+    public function updateStatus(Request $request, Order $order, StoreMailer $mailer, WhatsAppNotifier $whatsapp, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards, CouponService $coupons)
     {
         $data = $request->validate([
             'status' => 'required|in:pending,paid,shipped,delivered,cancelled',
@@ -92,7 +92,7 @@ class AdminOrderController extends Controller
         $oldStatus = $order->status;
 
         try {
-            DB::transaction(function () use ($order, $newStatus, $note, $logger, $loyalty, $referrals, $giftCards) {
+            DB::transaction(function () use ($order, $newStatus, $note, $logger, $loyalty, $referrals, $giftCards, $coupons) {
                 $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
                 $oldStatus = $order->status;
 
@@ -108,13 +108,13 @@ class AdminOrderController extends Controller
                 // إلغاء الطلب يُرجع الكميات للمخزون، وإعادة تفعيله تخصمها من جديد
                 if ($oldStatus !== 'cancelled' && $newStatus === 'cancelled') {
                     $this->restoreStock($order);
-                    $this->releaseCoupon($order);
+                    $coupons->releaseUsage($order);
                     $loyalty->reverseOrder($order, Auth::id());
                     $referrals->reverseForOrder($order, Auth::id());
                     $giftCards->reverseForOrder($order, Auth::id());
                 } elseif ($oldStatus === 'cancelled' && $newStatus !== 'cancelled') {
                     $this->deductStock($order);
-                    $this->consumeCoupon($order);
+                    $coupons->restoreUsage($order);
                     $loyalty->restoreOrder($order, Auth::id());
                     $referrals->restoreForOrder($order, Auth::id());
                     $giftCards->restoreForOrder($order, Auth::id());
@@ -145,18 +145,18 @@ class AdminOrderController extends Controller
     }
 
     // حذف طلب نهائياً
-    public function destroy(Order $order, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards)
+    public function destroy(Order $order, ActivityLogger $logger, LoyaltyService $loyalty, ReferralService $referrals, GiftCardService $giftCards, CouponService $coupons)
     {
         $orderNumber = $order->order_number;
 
-        DB::transaction(function () use ($order, $loyalty, $referrals, $giftCards) {
+        DB::transaction(function () use ($order, $loyalty, $referrals, $giftCards, $coupons) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $order->load('items');
 
             // الطلب الملغي أُرجع مخزونه عند إلغائه، أما غيره فنُرجع كمياته الآن
             if ($order->status !== 'cancelled') {
                 $this->restoreStock($order);
-                $this->releaseCoupon($order);
+                $coupons->releaseUsage($order);
                 $loyalty->reverseOrder($order, Auth::id());
                 $referrals->reverseForOrder($order, Auth::id());
                 $giftCards->reverseForOrder($order, Auth::id());
@@ -171,41 +171,6 @@ class AdminOrderController extends Controller
 
         return redirect()->route('admin.orders.index')
             ->with('success', 'تم حذف الطلب '.$order->order_number.' بنجاح.');
-    }
-
-    // الطلب الملغي/المحذوف لا يُحسب ضمن استخدامات الكوبون
-    private function releaseCoupon(Order $order): void
-    {
-        if ($order->coupon_code) {
-            $coupon = Coupon::where('code', $order->coupon_code)
-                ->lockForUpdate()
-                ->first();
-
-            if ($coupon && $coupon->used_count > 0) {
-                $coupon->decrement('used_count');
-            }
-        }
-    }
-
-    private function consumeCoupon(Order $order): void
-    {
-        if ($order->coupon_code) {
-            $coupon = Coupon::where('code', $order->coupon_code)->lockForUpdate()->first();
-
-            if (! $coupon) {
-                throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن الكوبون المرتبط لم يعد موجوداً.');
-            }
-
-            if ($coupon->isExpired()) {
-                throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن الكوبون المرتبط منتهي الصلاحية.');
-            }
-
-            if ($coupon->isExhausted()) {
-                throw new RuntimeException('لا يمكن إعادة تفعيل الطلب لأن الكوبون المرتبط استنفد حد الاستخدام.');
-            }
-
-            $coupon->increment('used_count');
-        }
     }
 
     private function restoreStock(Order $order): void

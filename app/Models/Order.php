@@ -21,7 +21,10 @@ class Order extends Model
         'status',
         'shipping_address',
         'payment_method',
+        'coupon_id',
         'coupon_code',
+        'coupon_discount',
+        'coupon_free_shipping',
         'gift_card_id',
         'gift_card_code',
         'gift_card_discount',
@@ -37,6 +40,7 @@ class Order extends Model
         'points_redeemed' => 0,
         'points_discount' => 0,
         'gift_card_discount' => 0,
+        'coupon_free_shipping' => false,
     ];
 
     protected $casts = [
@@ -49,6 +53,9 @@ class Order extends Model
         'loyalty_rewarded_at' => 'datetime',
         'gift_card_id' => 'integer',
         'gift_card_discount' => 'float',
+        'coupon_id' => 'integer',
+        'coupon_discount' => 'float',
+        'coupon_free_shipping' => 'boolean',
     ];
 
     public static function statusLabels(): array
@@ -125,6 +132,11 @@ class Order extends Model
     public function giftCard()
     {
         return $this->belongsTo(GiftCard::class);
+    }
+
+    public function coupon()
+    {
+        return $this->belongsTo(Coupon::class);
     }
 
     /**
