@@ -204,7 +204,7 @@ document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
 
 const storeSidebar = document.querySelector('[data-store-sidebar-panel]');
 const storeSidebarBackdrop = document.querySelector('[data-store-sidebar-backdrop]');
-const storeSidebarOpen = document.querySelector('[data-store-sidebar-open]');
+const storeSidebarOpeners = Array.from(document.querySelectorAll('[data-store-sidebar-open]'));
 
 function setStoreSidebar(open) {
     if (!storeSidebar || !storeSidebarBackdrop) {
@@ -214,7 +214,7 @@ function setStoreSidebar(open) {
     storeSidebar.hidden = false;
     storeSidebarBackdrop.hidden = !open;
     storeSidebar.classList.toggle('-translate-x-full', !open);
-    storeSidebarOpen?.setAttribute('aria-expanded', String(open));
+    storeSidebarOpeners.forEach((button) => button.setAttribute('aria-expanded', String(open)));
     document.body.classList.toggle('overflow-hidden', open);
 
     if (!open) {
@@ -226,9 +226,96 @@ function setStoreSidebar(open) {
     }
 }
 
-storeSidebarOpen?.addEventListener('click', () => setStoreSidebar(true));
+storeSidebarOpeners.forEach((button) => {
+    button.addEventListener('click', () => setStoreSidebar(true));
+});
 document.querySelectorAll('[data-store-sidebar-close], [data-store-sidebar-backdrop]').forEach((button) => {
     button.addEventListener('click', () => setStoreSidebar(false));
+});
+
+// قائمة الأقسام المنسدلة (Mega Menu) في الهيدر
+document.querySelectorAll('[data-store-mega]').forEach((mega) => {
+    const toggle = mega.querySelector('[data-store-mega-toggle]');
+    const panel = mega.querySelector('[data-store-mega-panel]');
+    const chevron = mega.querySelector('[data-store-mega-chevron]');
+
+    if (!toggle || !panel) {
+        return;
+    }
+
+    const setOpen = (open) => {
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        chevron?.classList.toggle('rotate-180', open);
+    };
+
+    toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        setOpen(panel.hidden);
+    });
+
+    document.addEventListener('click', (event) => {
+        if (!mega.contains(event.target)) {
+            setOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            setOpen(false);
+        }
+    });
+});
+
+// درج الفلاتر على الجوال والأجهزة اللوحية
+const filtersPanel = document.querySelector('[data-filters-panel]');
+const filtersBackdrop = document.querySelector('[data-filters-backdrop]');
+
+function setFiltersOpen(open) {
+    if (!filtersPanel || !filtersBackdrop) {
+        return;
+    }
+
+    filtersPanel.classList.toggle('is-open', open);
+    filtersBackdrop.hidden = !open;
+    document.body.classList.toggle('overflow-hidden', open);
+
+    if (open) {
+        filtersPanel.querySelector('select, input, button')?.focus({ preventScroll: true });
+    }
+}
+
+document.querySelectorAll('[data-filters-toggle]').forEach((button) => {
+    button.addEventListener('click', () => setFiltersOpen(true));
+});
+
+document.querySelectorAll('[data-filters-close], [data-filters-backdrop]').forEach((button) => {
+    button.addEventListener('click', () => setFiltersOpen(false));
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        setFiltersOpen(false);
+    }
+});
+
+// ظل الهيدر عند التمرير + زر العودة للأعلى
+const storeNav = document.querySelector('.modern-store-nav');
+const backToTop = document.querySelector('[data-back-to-top]');
+
+const syncStoreScroll = () => {
+    storeNav?.classList.toggle('is-scrolled', window.scrollY > 8);
+
+    if (backToTop) {
+        backToTop.hidden = window.scrollY < 480;
+    }
+};
+
+window.addEventListener('scroll', syncStoreScroll, { passive: true });
+syncStoreScroll();
+
+backToTop?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
 const adminSidebar = document.querySelector('[data-admin-sidebar]');

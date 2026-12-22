@@ -1,47 +1,118 @@
-@props(['product', 'badge' => null])
+@props([
+    'product',
+    'badge' => null,
+    'wishlistIds' => null,
+    'gallery' => false,
+])
 
-<div class="modern-product-card group flex flex-col"
+@php
+    $images = is_array($product->images) ? array_values(array_filter($product->images)) : [];
+    $inWishlist = $wishlistIds !== null && in_array($product->id, array_map('intval', (array) $wishlistIds), true);
+    $category = $product->relationLoaded('category') ? $product->category : null;
+    $soldOut = (int) $product->stock <= 0;
+@endphp
+
+<div class="modern-product-card group relative flex flex-col"
      @if ($product->flash_sale_active)
          data-flash-scope
          data-flash-product-id="{{ $product->id }}"
          data-flash-regular-price="{{ number_format($product->regular_price, 0) }} د.ع"
          data-flash-regular-discount="{{ $product->has_regular_discount ? '1' : '0' }}"
          data-flash-regular-percent="{{ $product->has_regular_discount && (float) $product->price > 0 ? (int) round((((float) $product->price - (float) $product->regular_price) / (float) $product->price) * 100) : 0 }}"
-     @endif>
-    <a href="{{ route('products.show', $product->id) }}"
-       class="relative block aspect-[3/4] overflow-hidden rounded-t-2xl bg-gray-100 dark:bg-gray-800">
-        @if ($product->images && count($product->images) > 0)
-            <img src="{{ asset('storage/' . $product->images[0]) }}"
-                 alt="{{ $product->name }}"
-                 loading="lazy"
-                 class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
-        @else
-            <div class="flex h-full w-full items-center justify-center">
-                <i class="fa-solid fa-image text-4xl text-gray-300"></i>
+     @endif
+     @if ($gallery) data-product-gallery @endif>
+
+    <div class="relative">
+        <a href="{{ route('products.show', $product->id) }}"
+           class="relative block aspect-[3/4] overflow-hidden rounded-t-2xl bg-gray-100 dark:bg-gray-800"
+           aria-label="{{ $product->name }}">
+            @if (count($images) > 0)
+                @if ($gallery && count($images) > 1)
+                    @foreach ($images as $index => $img)
+                        <img src="{{ asset('storage/' . $img) }}"
+                             alt="{{ $product->name }}"
+                             loading="lazy"
+                             data-gallery-image
+                             class="absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ease-in-out {{ $index === 0 ? 'z-10 opacity-100' : 'z-0 opacity-0' }}">
+                    @endforeach
+                @else
+                    <img src="{{ asset('storage/' . $images[0]) }}"
+                         alt="{{ $product->name }}"
+                         loading="lazy"
+                         class="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105">
+                @endif
+            @else
+                <div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-50 to-gray-200 dark:from-gray-800 dark:to-gray-900">
+                    <i class="fa-solid fa-image text-4xl text-gray-300 dark:text-gray-600"></i>
+                </div>
+            @endif
+
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"></div>
+            <span class="pointer-events-none absolute inset-x-3 bottom-3 hidden translate-y-2 items-center justify-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-extrabold text-gray-900 opacity-0 shadow-lg backdrop-blur transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 sm:flex">
+                <i class="fa-solid fa-eye text-sheinPink"></i> عرض التفاصيل
+            </span>
+
+            @if ($product->on_sale)
+                <span data-flash-badge class="absolute right-2 top-2 z-20 inline-flex items-center rounded-lg bg-sheinPink px-2 py-1 text-[11px] font-extrabold text-white shadow-sm">
+                    -{{ $product->discount_percent }}%
+                </span>
+            @endif
+
+            @if ($badge)
+                <span class="absolute right-2 {{ $product->on_sale ? 'top-9' : 'top-2' }} z-20 inline-flex items-center rounded-lg bg-gray-900/85 px-2 py-1 text-[10px] font-extrabold text-white backdrop-blur">
+                    {{ $badge }}
+                </span>
+            @endif
+
+            @if ($soldOut)
+                <span class="absolute inset-x-0 bottom-0 z-20 bg-gray-900/80 py-2 text-center text-xs font-extrabold text-white backdrop-blur-sm">
+                    نفدت الكمية
+                </span>
+            @endif
+        </a>
+
+        <form action="{{ route('wishlist.toggle', $product->id) }}" method="POST" class="absolute left-2 top-2 z-30">
+            @csrf
+            <button type="submit"
+                    class="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-md backdrop-blur transition hover:scale-110 hover:bg-white dark:bg-gray-900/80"
+                    title="{{ $inWishlist ? 'إزالة من المفضلة' : 'أضف للمفضلة' }}"
+                    aria-label="{{ $inWishlist ? 'إزالة من المفضلة' : 'أضف للمفضلة' }}">
+                <i class="{{ $inWishlist ? 'fa-solid fa-heart text-sheinPink' : 'fa-regular fa-heart text-gray-600 dark:text-gray-300' }}"></i>
+            </button>
+        </form>
+
+        @if ($gallery && count($images) > 1)
+            <div class="pointer-events-none absolute inset-0 z-20 flex items-center justify-between px-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100" dir="ltr">
+                <button type="button" data-gallery-prev
+                        class="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-black/25 text-white shadow-lg backdrop-blur transition hover:bg-white hover:text-black"
+                        aria-label="الصورة السابقة">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i>
+                </button>
+                <button type="button" data-gallery-next
+                        class="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-black/25 text-white shadow-lg backdrop-blur transition hover:bg-white hover:text-black"
+                        aria-label="الصورة التالية">
+                    <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
             </div>
         @endif
+    </div>
 
-        @if ($badge)
-            <span class="absolute right-2 top-2 z-20 rounded-sm bg-gray-900/85 px-2 py-1 text-[10px] font-bold text-white">
-                {{ $badge }}
-            </span>
+    <div class="flex flex-1 flex-col p-3">
+        @if ($category)
+            <span class="mb-1 truncate text-[11px] font-bold text-gray-400 dark:text-gray-500">{{ $category->name }}</span>
         @endif
 
-        @if ($product->on_sale)
-            <span data-flash-badge class="absolute left-2 top-2 z-20 rounded-sm bg-sheinPink px-2 py-1 text-[10px] font-bold text-white">
-                -{{ $product->discount_percent }}%
-            </span>
-        @endif
-    </a>
-
-    <div class="mt-auto p-3">
-        <a href="{{ route('products.show', $product->id) }}">
-            <h3 class="truncate text-sm text-gray-800 transition group-hover:text-sheinPink dark:text-gray-200">
+        <a href="{{ route('products.show', $product->id) }}" class="block">
+            <h3 class="product-card-title text-sm font-bold leading-6 text-gray-800 transition group-hover:text-sheinPink dark:text-gray-100">
                 {{ $product->name }}
             </h3>
         </a>
 
-        <x-star-rating :rating="$product->average_rating" :count="$product->rating_count" class="mt-1" />
+        <div class="mt-1 min-h-[18px]">
+            @if ($product->rating_count > 0)
+                <x-star-rating :rating="$product->average_rating" :count="$product->rating_count" class="mt-1" />
+            @endif
+        </div>
 
         @if ($product->flash_sale_active)
             <div data-flash-only class="mt-2 flex items-center justify-between gap-2 rounded-lg bg-sheinPink/10 px-2 py-1 text-[11px] font-bold text-sheinPink dark:bg-sheinPink/15">
@@ -52,13 +123,15 @@
             </div>
         @endif
 
-        <div class="mt-1 flex items-center gap-2">
-            @if ($product->on_sale)
-                <span data-flash-current-price class="text-sm font-bold text-sheinPink">{{ number_format($product->final_price, 0) }} د.ع</span>
-                <span data-flash-old-price class="text-xs text-gray-400 line-through">{{ number_format($product->price, 0) }} د.ع</span>
-            @else
-                <span data-flash-current-price class="text-sm font-bold text-gray-900 dark:text-white">{{ number_format($product->price, 0) }} د.ع</span>
-            @endif
+        <div class="mt-auto flex items-end justify-between gap-2 pt-2">
+            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                @if ($product->on_sale)
+                    <span data-flash-current-price class="text-base font-extrabold text-sheinPink">{{ number_format($product->final_price, 0) }} د.ع</span>
+                    <span data-flash-old-price class="text-xs font-semibold text-gray-400 line-through">{{ number_format($product->price, 0) }} د.ع</span>
+                @else
+                    <span data-flash-current-price class="text-base font-extrabold text-gray-900 dark:text-white">{{ number_format($product->price, 0) }} د.ع</span>
+                @endif
+            </div>
         </div>
     </div>
 </div>

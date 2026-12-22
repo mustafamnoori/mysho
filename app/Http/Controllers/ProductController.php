@@ -76,13 +76,57 @@ class ProductController extends Controller
             $query->where('is_featured', true);
         }
 
-        if ($request->filled('best_sellers')) {
-            $query->withCount('orderItems as sold_count')
-                ->has('orderItems')
-                ->orderByDesc('sold_count');
+        if ($request->filled('on_sale')) {
+            $query->where(function ($q) use ($nowString) {
+                $q->where(function ($regular) {
+                    $regular->whereNotNull('sale_price')
+                        ->whereRaw('sale_price + 0 < price + 0');
+                })->orWhere(function ($flash) use ($nowString) {
+                    $flash->whereNotNull('flash_sale_price')
+                        ->whereNotNull('flash_sale_ends_at')
+                        ->where('flash_sale_ends_at', '>', $nowString)
+                        ->whereRaw('flash_sale_price + 0 < price + 0')
+                        ->where(function ($priceCheck) {
+                            $priceCheck->whereNull('sale_price')
+                                ->orWhereRaw('sale_price + 0 >= price + 0')
+                                ->orWhereRaw('flash_sale_price + 0 < sale_price + 0');
+                        });
+                });
+            });
         }
 
-        $isHome = ! $request->hasAny(['search', 'category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers']);
+        $sort = (string) $request->input('sort', '');
+        $allowedSorts = ['latest', 'price_asc', 'price_desc', 'best_selling', 'discount', 'name'];
+
+        if (! in_array($sort, $allowedSorts, true)) {
+            $sort = $request->filled('best_sellers') ? 'best_selling' : 'latest';
+        }
+
+        if ($request->filled('best_sellers')) {
+            $query->has('orderItems');
+        }
+
+        if ($sort === 'price_asc') {
+            $query->orderByRaw("({$effectivePriceSql}) ASC", [$nowString]);
+        } elseif ($sort === 'price_desc') {
+            $query->orderByRaw("({$effectivePriceSql}) DESC", [$nowString]);
+        } elseif ($sort === 'discount') {
+            $query->orderByRaw("CASE WHEN price + 0 > 0 THEN ((price + 0 - ({$effectivePriceSql})) / (price + 0)) ELSE 0 END DESC", [$nowString]);
+        } elseif ($sort === 'name') {
+            $query->orderBy('name');
+        } elseif ($sort === 'best_selling' || $request->filled('best_sellers')) {
+            $query->withCount('orderItems as sold_count')
+                ->orderByDesc('sold_count');
+        } else {
+            $query->latest();
+        }
+
+        if ($sort !== 'latest' || $request->filled('best_sellers')) {
+            // ترتيب ثانوي ثابت لتجنب تبدّل النتائج بين الصفحات.
+            $query->orderByDesc('id');
+        }
+
+        $isHome = ! $request->hasAny(['search', 'category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers', 'on_sale', 'sort']);
 
         $featuredProducts = collect();
         $bestSellers = collect();
@@ -117,7 +161,7 @@ class ProductController extends Controller
                 ->get();
         }
 
-        $products = $query->latest()->paginate(12)->withQueryString()->fragment('products-grid');
+        $products = $query->paginate(12)->withQueryString()->fragment('products-grid');
         $banners = Banner::active()->get();
         $categories = Category::with('childrenRecursive')->whereNull('parent_id')->orderBy('name')->get();
 
