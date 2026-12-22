@@ -234,23 +234,28 @@
             </section>
         @endif
 
-        {{-- المنتجات المميزة --}}
-        @if ($featuredProducts->isNotEmpty())
-            <section id="featured" class="container mx-auto px-4 pt-10">
+        {{-- جميع المنتجات --}}
+        @if ($products->isNotEmpty())
+            <section id="home-products" data-home-products class="container mx-auto px-4 pt-10">
                 <div class="mb-5 flex items-end justify-between gap-3">
                     <div>
-                        <h2 class="text-xl font-black text-gray-900 dark:text-white sm:text-2xl">منتجات مميزة</h2>
-                        <p class="mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400">اختيارات أعددناها لك بعناية.</p>
+                        <h2 class="text-xl font-black text-gray-900 dark:text-white sm:text-2xl">جميع المنتجات</h2>
+                        <p class="mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400">أحدث المنتجات المتوفرة في المتجر.</p>
                     </div>
-                    <a href="{{ route('products.index', ['featured' => 1]) }}#products-grid" class="inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold text-sheinPink hover:underline">
+                    <a href="{{ $browseUrl }}" class="inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold text-sheinPink hover:underline">
                         عرض الكل <i class="fa-solid fa-arrow-left-long text-xs"></i>
                     </a>
                 </div>
                 <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5">
-                    @foreach ($featuredProducts as $featured)
-                        <x-product-mini-card :product="$featured" :wishlist-ids="$userWishlist" badge="مميز" />
+                    @foreach ($products as $product)
+                        <x-product-mini-card :product="$product" :wishlist-ids="$userWishlist" :badge="$product->is_featured ? 'مميز' : null" />
                     @endforeach
                 </div>
+                @if ($products->hasPages())
+                    <div class="mt-10 flex justify-center">
+                        {{ $products->links('pagination::tailwind') }}
+                    </div>
+                @endif
             </section>
         @endif
 

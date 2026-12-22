@@ -128,7 +128,6 @@ class ProductController extends Controller
 
         $isHome = ! $request->hasAny(['search', 'category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers', 'on_sale', 'sort', 'browse']);
 
-        $featuredProducts = collect();
         $flashSaleProducts = collect();
 
         if ($isHome) {
@@ -140,18 +139,9 @@ class ProductController extends Controller
                 ->orderBy('flash_sale_ends_at')
                 ->take(8)
                 ->get();
-
-            $featuredProducts = Product::query()
-                ->with('category')
-                ->withCount('reviews as reviews_count')
-                ->withAvg('reviews as reviews_avg_rating', 'rating')
-                ->where('is_featured', true)
-                ->latest()
-                ->take(8)
-                ->get();
         }
 
-        $products = $query->paginate(12)->withQueryString()->fragment('products-grid');
+        $products = $query->paginate(12)->withQueryString()->fragment($isHome ? 'home-products' : 'products-grid');
         $banners = Banner::active()->get();
         $categories = Category::with('childrenRecursive')->whereNull('parent_id')->orderBy('name')->get();
 
@@ -182,7 +172,6 @@ class ProductController extends Controller
             'categories',
             'currentCategory',
             'flashSaleProducts',
-            'featuredProducts',
             'sizes',
             'colors',
             'isHome',
