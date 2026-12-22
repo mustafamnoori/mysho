@@ -150,8 +150,8 @@
                     </div>
                 </div>
 
-                <div class="mt-auto sticky bottom-3 z-40 rounded-2xl border border-gray-100 bg-white/95 p-3 shadow-[0_-8px_30px_rgba(15,23,42,0.10)] backdrop-blur-xl md:static md:bg-transparent md:p-0 md:shadow-none dark:border-white/10 dark:bg-[#262626]/95">
-                    <form action="{{ route('cart.add', $product->id) }}" method="POST" class="flex flex-col gap-3 md:flex-row md:items-end">
+                <div id="product-purchase" class="mt-auto sticky bottom-3 z-40 scroll-mt-24 rounded-2xl border border-gray-100 bg-white/95 p-3 shadow-[0_-8px_30px_rgba(15,23,42,0.10)] backdrop-blur-xl md:static md:bg-transparent md:p-0 md:shadow-none dark:border-white/10 dark:bg-[#262626]/95">
+                    <form action="{{ route('cart.add', $product->id) }}" method="POST" class="flex flex-col gap-3 lg:flex-row lg:items-end">
                         @csrf
 
                         @if($product->variants->isNotEmpty())
@@ -172,12 +172,21 @@
                             </div>
                         @endif
 
-                        <button type="submit"
-                                class="w-full bg-sheinPink hover:bg-red-600 text-white text-lg font-bold py-4 rounded-full transition shadow-lg flex justify-center items-center gap-2 md:w-auto md:px-10 {{ $product->available_stock == 0 ? 'opacity-50 cursor-not-allowed' : '' }}"
-                                {{ $product->available_stock == 0 ? 'disabled' : '' }}>
-                            <i class="fa-solid fa-bag-shopping"></i>
-                            {{ $product->available_stock > 0 ? 'إضافة إلى السلة' : 'غير متوفر' }}
-                        </button>
+                        <div class="flex flex-col gap-2 sm:flex-row lg:shrink-0">
+                            <button type="submit"
+                                    class="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-sheinPink px-7 py-4 text-base font-bold text-white shadow-lg shadow-red-500/25 transition hover:bg-red-600 sm:w-auto {{ $product->available_stock == 0 ? 'cursor-not-allowed opacity-50' : '' }}"
+                                    {{ $product->available_stock == 0 ? 'disabled' : '' }}>
+                                <i class="fa-solid fa-cart-plus"></i>
+                                {{ $product->available_stock > 0 ? 'إضافة إلى السلة' : 'غير متوفر' }}
+                            </button>
+                            <button type="submit"
+                                    formaction="{{ route('cart.buy', $product->id) }}"
+                                    class="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gray-900 px-7 py-4 text-base font-bold text-white shadow-lg shadow-gray-900/20 transition hover:bg-sheinPink sm:w-auto dark:bg-white dark:text-gray-900 dark:hover:bg-sheinPink dark:hover:text-white {{ $product->available_stock == 0 ? 'cursor-not-allowed opacity-50' : '' }}"
+                                    {{ $product->available_stock == 0 ? 'disabled' : '' }}>
+                                <i class="fa-solid fa-bolt"></i>
+                                شراء مباشر
+                            </button>
+                        </div>
                     </form>
                 </div>
             </div>
@@ -330,38 +339,7 @@
                 
                 <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">
                     @foreach($relatedProducts as $related)
-                        <div class="modern-product-card group flex flex-col"
-                             @if($related->flash_sale_active)
-                                 data-flash-scope
-                                 data-flash-product-id="{{ $related->id }}"
-                                 data-flash-regular-price="{{ number_format($related->regular_price, 0) }} د.ع"
-                                 data-flash-regular-discount="{{ $related->has_regular_discount ? '1' : '0' }}"
-                                 data-flash-regular-percent="{{ $related->has_regular_discount && (float) $related->price > 0 ? (int) round((((float) $related->price - (float) $related->regular_price) / (float) $related->price) * 100) : 0 }}"
-                             @endif>
-                            <a href="{{ route('products.show', $related->id) }}" class="relative aspect-[3/4] bg-gray-100 dark:bg-gray-800 overflow-hidden rounded-t-2xl">
-                                @if($related->images && isset($related->images[0]))
-                                    <img src="{{ asset('storage/' . $related->images[0]) }}" alt="{{ $related->name }}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
-                                @else
-                                    <div class="w-full h-full flex items-center justify-center"><i class="fa-solid fa-image text-4xl text-gray-300"></i></div>
-                                @endif
-                                
-                                @if($related->on_sale)
-                                    <span data-flash-badge class="absolute top-2 right-2 bg-sheinPink text-white text-[10px] font-bold px-2 py-1 rounded-sm">{{ $related->flash_sale_active ? 'عرض محدود' : 'تخفيض' }}</span>
-                                @endif
-                            </a>
-                            
-                            <div class="p-2 md:p-3">
-                                <h3 class="text-sm text-gray-800 dark:text-gray-200 truncate">{{ $related->name }}</h3>
-                                <div class="flex items-center gap-2 mt-1">
-                                    @if($related->on_sale)
-                                        <span data-flash-current-price class="text-sm font-bold text-sheinPink">{{ number_format($related->final_price, 0) }} د.ع</span>
-                                        <span data-flash-old-price class="text-xs text-gray-400 line-through">{{ number_format($related->price, 0) }} د.ع</span>
-                                    @else
-                                        <span data-flash-current-price class="text-sm font-bold text-gray-900 dark:text-white">{{ number_format($related->price, 0) }} د.ع</span>
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
+                        <x-product-mini-card :product="$related" :badge="$related->is_featured ? 'مميز' : null" />
                     @endforeach
                 </div>
             </div>

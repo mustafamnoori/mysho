@@ -20,7 +20,7 @@ class ProductController extends Controller
     public function index(Request $request)
     {
         $query = Product::query()
-            ->with('category')
+            ->with(['category', 'variants'])
             ->withCount('reviews as reviews_count')
             ->withAvg('reviews as reviews_avg_rating', 'rating');
 
@@ -132,7 +132,7 @@ class ProductController extends Controller
 
         if ($isHome) {
             $flashSaleProducts = Product::query()
-                ->with('category')
+                ->with(['category', 'variants'])
                 ->withCount('reviews as reviews_count')
                 ->withAvg('reviews as reviews_avg_rating', 'rating')
                 ->withActiveFlashSale()
@@ -196,6 +196,7 @@ class ProductController extends Controller
         // منتجات مشابهة: من نفس التصنيف أولاً، ثم نكمل من باقي المتجر
         $relatedProducts = Product::where('id', '!=', $product->id)
             ->where('category_id', $product->category_id)
+            ->with(['category', 'variants'])
             ->withCount('reviews as reviews_count')
             ->withAvg('reviews as reviews_avg_rating', 'rating')
             ->inRandomOrder()
@@ -205,6 +206,7 @@ class ProductController extends Controller
         if ($relatedProducts->count() < 4) {
             $more = Product::where('id', '!=', $product->id)
                 ->whereNotIn('id', $relatedProducts->pluck('id'))
+                ->with(['category', 'variants'])
                 ->withCount('reviews as reviews_count')
                 ->withAvg('reviews as reviews_avg_rating', 'rating')
                 ->inRandomOrder()
@@ -263,6 +265,7 @@ class ProductController extends Controller
 
         return Product::query()
             ->whereIn('id', $previousIds)
+            ->with(['category', 'variants'])
             ->withCount('reviews as reviews_count')
             ->withAvg('reviews as reviews_avg_rating', 'rating')
             ->get()

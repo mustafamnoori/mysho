@@ -330,3 +330,54 @@ test('the product page lists variants with their own stock', function () {
         ->assertSee('المقاس: M')
         ->assertSee('نفد');
 });
+
+test('home product cards expose icon-only add to cart and buy now actions', function () {
+    $product = featureProduct(['name' => 'منتج سريع الشراء']);
+
+    $this->get(route('products.index'))
+        ->assertOk()
+        ->assertSee('data-card-add-to-cart', false)
+        ->assertSee('data-card-buy-now', false)
+        ->assertSee('action="' . route('cart.add', $product->id) . '"', false)
+        ->assertSee('action="' . route('cart.buy', $product->id) . '"', false)
+        ->assertSee('title="إضافة إلى السلة"', false)
+        ->assertSee('title="شراء مباشر"', false);
+});
+
+test('the product details page shows add to cart and buy now buttons with labels and icons', function () {
+    $product = featureProduct(['name' => 'منتج بتفاصيل كاملة']);
+
+    $this->get(route('products.show', $product))
+        ->assertOk()
+        ->assertSee('id="product-purchase"', false)
+        ->assertSee('إضافة إلى السلة')
+        ->assertSee('شراء مباشر')
+        ->assertSee('formaction="' . route('cart.buy', $product->id) . '"', false)
+        ->assertSee('fa-cart-plus', false)
+        ->assertSee('fa-bolt', false);
+});
+
+test('buy now adds the product to the cart and redirects to checkout', function () {
+    $product = featureProduct(['name' => 'منتج شراء مباشر', 'price' => 75]);
+
+    $this->post(route('cart.buy', $product))
+        ->assertRedirect(route('checkout.index'));
+
+    $cart = session('cart');
+
+    expect($cart)->toHaveKey((string) $product->id)
+        ->and($cart[(string) $product->id]['quantity'])->toBe(1)
+        ->and($cart[(string) $product->id]['price'])->toEqual(75.0);
+});
+
+test('buy now requires choosing a variant when the product has variants', function () {
+    $product = featureProduct(['stock' => 10]);
+    $product->variants()->create(['size' => 'M', 'color' => 'أحمر', 'stock' => 2]);
+
+    $this->from(route('products.show', $product))
+        ->post(route('cart.buy', $product))
+        ->assertRedirect(route('products.show', $product))
+        ->assertSessionHas('error');
+
+    expect(session('cart'))->toBeNull();
+});

@@ -10,6 +10,8 @@
     $inWishlist = $wishlistIds !== null && in_array($product->id, array_map('intval', (array) $wishlistIds), true);
     $category = $product->relationLoaded('category') ? $product->category : null;
     $soldOut = (int) $product->stock <= 0;
+    $requiresVariant = ($product->relationLoaded('variants') ? $product->variants : $product->variants()->get())->isNotEmpty();
+    $productUrl = route('products.show', $product->id);
 @endphp
 
 <div class="modern-product-card group relative flex flex-col"
@@ -124,12 +126,55 @@
         @endif
 
         <div class="mt-auto flex items-end justify-between gap-2 pt-2">
-            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 whitespace-nowrap">
                 @if ($product->on_sale)
-                    <span data-flash-current-price class="text-base font-extrabold text-sheinPink">{{ number_format($product->final_price, 0) }} د.ع</span>
-                    <span data-flash-old-price class="text-xs font-semibold text-gray-400 line-through">{{ number_format($product->price, 0) }} د.ع</span>
+                    <span data-flash-current-price class="text-sm font-extrabold text-sheinPink sm:text-base">{{ number_format($product->final_price, 0) }} د.ع</span>
+                    <span data-flash-old-price class="text-[11px] font-semibold text-gray-400 line-through sm:text-xs">{{ number_format($product->price, 0) }} د.ع</span>
                 @else
-                    <span data-flash-current-price class="text-base font-extrabold text-gray-900 dark:text-white">{{ number_format($product->price, 0) }} د.ع</span>
+                    <span data-flash-current-price class="text-sm font-extrabold text-gray-900 dark:text-white sm:text-base">{{ number_format($product->price, 0) }} د.ع</span>
+                @endif
+            </div>
+
+            <div class="flex shrink-0 items-center gap-1">
+                @if ($soldOut)
+                    <button type="button" disabled data-card-add-to-cart
+                            class="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-full border border-gray-200 bg-gray-100 text-gray-400 opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-500"
+                            title="نفدت الكمية" aria-label="نفدت الكمية">
+                        <i class="fa-solid fa-cart-plus text-[11px]"></i>
+                    </button>
+                    <button type="button" disabled data-card-buy-now
+                            class="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-full bg-gray-300 text-gray-500 opacity-60 dark:bg-gray-700 dark:text-gray-400"
+                            title="نفدت الكمية" aria-label="نفدت الكمية">
+                        <i class="fa-solid fa-bolt text-[11px]"></i>
+                    </button>
+                @elseif ($requiresVariant)
+                    <a href="{{ $productUrl }}#product-purchase" data-card-add-to-cart
+                       class="flex h-8 w-8 items-center justify-center rounded-full border border-pink-100 bg-pink-50 text-sheinPink transition hover:scale-105 hover:bg-sheinPink hover:text-white dark:border-pink-900/40 dark:bg-pink-900/20"
+                       title="إضافة إلى السلة" aria-label="إضافة إلى السلة">
+                        <i class="fa-solid fa-cart-plus text-[11px]"></i>
+                    </a>
+                    <a href="{{ $productUrl }}#product-purchase" data-card-buy-now
+                       class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition hover:scale-105 hover:bg-sheinPink dark:bg-white dark:text-gray-900 dark:hover:bg-sheinPink dark:hover:text-white"
+                       title="شراء مباشر" aria-label="شراء مباشر">
+                        <i class="fa-solid fa-bolt text-[11px]"></i>
+                    </a>
+                @else
+                    <form action="{{ route('cart.add', $product->id) }}" method="POST">
+                        @csrf
+                        <button type="submit" data-card-add-to-cart
+                                class="flex h-8 w-8 items-center justify-center rounded-full border border-pink-100 bg-pink-50 text-sheinPink transition hover:scale-105 hover:bg-sheinPink hover:text-white dark:border-pink-900/40 dark:bg-pink-900/20"
+                                title="إضافة إلى السلة" aria-label="إضافة إلى السلة">
+                            <i class="fa-solid fa-cart-plus text-[11px]"></i>
+                        </button>
+                    </form>
+                    <form action="{{ route('cart.buy', $product->id) }}" method="POST">
+                        @csrf
+                        <button type="submit" data-card-buy-now
+                                class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition hover:scale-105 hover:bg-sheinPink dark:bg-white dark:text-gray-900 dark:hover:bg-sheinPink dark:hover:text-white"
+                                title="شراء مباشر" aria-label="شراء مباشر">
+                            <i class="fa-solid fa-bolt text-[11px]"></i>
+                        </button>
+                    </form>
                 @endif
             </div>
         </div>

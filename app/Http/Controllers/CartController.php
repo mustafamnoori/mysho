@@ -40,19 +40,50 @@ class CartController extends Controller
 
     public function add(Request $request, Product $product)
     {
+        $error = $this->putInCart($request, $product);
+
+        if ($error !== null) {
+            return redirect()->back()->with('error', $error);
+        }
+
+        return redirect()->back()->with('success', 'تمت إضافة المنتج إلى السلة بنجاح!');
+    }
+
+    /**
+     * الشراء المباشر: يضيف المنتج إلى السلة ثم ينقل العميل إلى صفحة إتمام الطلب.
+     */
+    public function buyNow(Request $request, Product $product)
+    {
+        $error = $this->putInCart($request, $product);
+
+        if ($error !== null) {
+            return redirect()->back()->with('error', $error);
+        }
+
+        return redirect()->route('checkout.index')
+            ->with('success', 'تمت إضافة المنتج إلى السلة، أكمل إتمام الطلب.');
+    }
+
+    /**
+     * يضيف نسخة واحدة من المنتج (أو الخيار المحدد) إلى السلة.
+     *
+     * @return string|null رسالة الخطأ عند الفشل، أو null عند النجاح.
+     */
+    private function putInCart(Request $request, Product $product): ?string
+    {
         $product->load('variants');
 
         $variantId = (int) $request->input('variant_id', 0);
         $variant = $variantId > 0 ? $product->variants->firstWhere('id', $variantId) : null;
 
         if ($product->variants->isNotEmpty() && ! $variant) {
-            return redirect()->back()->with('error', 'يرجى اختيار المقاس واللون أولاً.');
+            return 'يرجى اختيار المقاس واللون أولاً.';
         }
 
         $stock = $variant ? (int) $variant->stock : (int) $product->stock;
 
         if ($stock <= 0) {
-            return redirect()->back()->with('error', 'عذراً، هذا الخيار نفد من المخزون.');
+            return 'عذراً، هذا الخيار نفد من المخزون.';
         }
 
         $cart = session()->get('cart', []);
@@ -60,7 +91,7 @@ class CartController extends Controller
         $currentQty = $cart[$key]['quantity'] ?? 0;
 
         if ($currentQty >= $stock) {
-            return redirect()->back()->with('error', 'لا يمكنك إضافة أكثر من الكمية المتوفرة (' . $stock . ').');
+            return 'لا يمكنك إضافة أكثر من الكمية المتوفرة (' . $stock . ').';
         }
 
         $cart[$key] = [
@@ -76,7 +107,7 @@ class CartController extends Controller
 
         session()->put('cart', $cart);
 
-        return redirect()->back()->with('success', 'تمت إضافة المنتج إلى السلة بنجاح!');
+        return null;
     }
 
     public function update(Request $request)
