@@ -47,12 +47,12 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $title = trim((string) $__env->yieldContent('title'));
+            // لا تُستخدم عنوان الصفحة هنا؛ القيمة الفارغة تجعل المكوّن يستخدم
+            // عنوان الصفحة من القسم نفسه (fallback-title).
+            $seo = app(SeoService::class)->forDefaults();
+            $seo['title'] = null;
 
-            $view->with(
-                'seo',
-                app(SeoService::class)->forDefaults($title !== '' ? $title : null),
-            );
+            $view->with('seo', $seo);
         });
 
         View::composer('layouts.admin', function ($view) {
@@ -60,12 +60,10 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $title = trim((string) $__env->yieldContent('title'));
+            $seo = app(SeoService::class)->forDefaults();
+            $seo['title'] = null;
 
-            $view->with(
-                'seo',
-                app(SeoService::class)->forDefaults($title !== '' ? $title : null),
-            );
+            $view->with('seo', $seo);
         });
 
         // إشعارات لوحة التحكم: الطلبات غير المقروءة + المنتجات منخفضة المخزون

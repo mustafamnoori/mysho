@@ -3,13 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    @php
-        $seoFallbackTitle = trim((string) $__env->yieldContent('title'));
-        if ($seoFallbackTitle === '') {
-            $seoFallbackTitle = 'لوحة تحكم المتجر';
-        }
-    @endphp
-    <x-seo-meta :seo="$seo ?? null" :fallback-title="$seoFallbackTitle" />
+    <x-seo-meta :seo="$seo ?? null" :fallback-title="trim((string) $__env->yieldContent('title')) ?: 'لوحة تحكم المتجر'" />
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
