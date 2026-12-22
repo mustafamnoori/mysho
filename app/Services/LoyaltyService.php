@@ -103,6 +103,11 @@ class LoyaltyService
         }
 
         $newBalance = (int) $user->loyalty_points + $delta;
+
+        if ($newBalance < 0) {
+            throw new \RuntimeException('رصيد نقاط الولاء غير كافٍ لإتمام العملية.');
+        }
+
         $user->loyalty_points = $newBalance;
         $user->save();
 
@@ -137,17 +142,46 @@ class LoyaltyService
                 $createdBy,
             );
         }
+    }
 
-        if ($earnedPoints > 0) {
-            $this->addPoints(
-                $user,
-                $earnedPoints,
-                'earn',
-                $order,
-                "نقاط مكتسبة من الطلب {$order->order_number}",
-                $createdBy,
-            );
+    /**
+     * منح نقاط الطلب المؤهلة بعد تأكيد الدفع أو التسليم.
+     * هذه العملية ذاتية التعريف ولا تمنح المكافأة مرتين.
+     */
+    public function rewardOrder(Order $order, ?int $createdBy = null): void
+    {
+        if (! in_array($order->status, ['paid', 'delivered'], true)) {
+            return;
         }
+
+        if ($order->loyalty_rewarded_at !== null) {
+            return;
+        }
+
+        $earned = (int) ($order->points_earned ?? 0);
+
+        if ($earned <= 0) {
+            $order->forceFill(['loyalty_rewarded_at' => now()])->save();
+
+            return;
+        }
+
+        $user = $this->lockedOrderUser($order);
+
+        if (! $user) {
+            return;
+        }
+
+        $this->addPoints(
+            $user,
+            $earned,
+            'earn',
+            $order,
+            "نقاط مكتسبة بعد تأكيد الطلب {$order->order_number}",
+            $createdBy,
+        );
+
+        $order->forceFill(['loyalty_rewarded_at' => now()])->save();
     }
 
     /**
@@ -179,7 +213,7 @@ class LoyaltyService
             );
         }
 
-        if ($earned > 0) {
+        if ($earned > 0 && $order->loyalty_rewarded_at !== null) {
             $this->addPoints(
                 $user,
                 -$earned,
@@ -188,6 +222,7 @@ class LoyaltyService
                 "سحب نقاط الطلب الملغي {$order->order_number}",
                 $createdBy,
             );
+            $order->forceFill(['loyalty_rewarded_at' => null])->save();
         }
     }
 
@@ -220,16 +255,6 @@ class LoyaltyService
             );
         }
 
-        if ($earned > 0) {
-            $this->addPoints(
-                $user,
-                $earned,
-                'earn',
-                $order,
-                "إعادة منح نقاط الطلب {$order->order_number}",
-                $createdBy,
-            );
-        }
     }
 
     /**

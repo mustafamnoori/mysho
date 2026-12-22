@@ -37,14 +37,14 @@ class AdminOrderController extends Controller
         }
 
         if ($search !== '') {
-            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
 
             $query->where(function ($q) use ($like) {
                 $q->where('order_number', 'like', $like)
-                  ->orWhere('shipping_address', 'like', $like)
-                  ->orWhereHas('user', function ($u) use ($like) {
-                      $u->where('name', 'like', $like)->orWhere('email', 'like', $like);
-                  });
+                    ->orWhere('shipping_address', 'like', $like)
+                    ->orWhereHas('user', function ($u) use ($like) {
+                        $u->where('name', 'like', $like)->orWhere('email', 'like', $like);
+                    });
             });
         }
 
@@ -63,6 +63,7 @@ class AdminOrderController extends Controller
         // فتح الطلب يعني أن المدير قرأه، فيختفي مؤشر «غير مقروء».
         $order->markAsRead();
         $order->load('items.product', 'user', 'statusEvents');
+
         return view('admin.orders.show', compact('order'));
     }
 
@@ -75,7 +76,7 @@ class AdminOrderController extends Controller
             return redirect()->back()->with('success', 'لا توجد طلبات غير مقروءة حالياً.');
         }
 
-        return redirect()->back()->with('success', 'تم تحديد ' . $updated . ' طلب كمقروء.');
+        return redirect()->back()->with('success', 'تم تحديد '.$updated.' طلب كمقروء.');
     }
 
     // تحديث حالة الطلب
@@ -83,7 +84,7 @@ class AdminOrderController extends Controller
     {
         $data = $request->validate([
             'status' => 'required|in:pending,paid,shipped,delivered,cancelled',
-            'note'   => 'nullable|string|max:255',
+            'note' => 'nullable|string|max:255',
         ]);
 
         $newStatus = $data['status'];
@@ -121,6 +122,11 @@ class AdminOrderController extends Controller
 
                 $order->update(['status' => $newStatus]);
                 $order->recordStatusEvent($newStatus, $note, Auth::id());
+
+                if (in_array($newStatus, ['paid', 'delivered'], true)) {
+                    $loyalty->rewardOrder($order, Auth::id());
+                    $referrals->rewardForOrder($order, Auth::id());
+                }
 
                 $logger->updated($order, ['status' => $oldStatus], $order->order_number);
             });
@@ -164,7 +170,7 @@ class AdminOrderController extends Controller
         $logger->deleted($order, $orderNumber);
 
         return redirect()->route('admin.orders.index')
-            ->with('success', 'تم حذف الطلب ' . $order->order_number . ' بنجاح.');
+            ->with('success', 'تم حذف الطلب '.$order->order_number.' بنجاح.');
     }
 
     // الطلب الملغي/المحذوف لا يُحسب ضمن استخدامات الكوبون

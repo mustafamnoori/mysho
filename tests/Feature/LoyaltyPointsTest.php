@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingZone;
 use App\Models\User;
+use App\Services\LoyaltyService;
 
 function loyaltyProduct(float $price = 20000, int $stock = 10): Product
 {
@@ -15,8 +16,8 @@ function loyaltyProduct(float $price = 20000, int $stock = 10): Product
     $counter++;
 
     return Product::create([
-        'name' => 'منتج ولاء ' . $counter,
-        'slug' => 'loyalty-product-' . $counter,
+        'name' => 'منتج ولاء '.$counter,
+        'slug' => 'loyalty-product-'.$counter,
         'price' => $price,
         'stock' => $stock,
     ]);
@@ -78,7 +79,13 @@ test('every purchase earns loyalty points and records the earn transaction', fun
         ->and($order->points_redeemed)->toBe(0)
         ->and((float) $order->points_discount)->toBe(0.0)
         ->and((float) $order->total)->toBe(25000.0)
-        ->and($customer->fresh()->loyalty_points)->toBe(100);
+        ->and($customer->fresh()->loyalty_points)->toBe(0);
+
+    $this->actingAs(loyaltyAdmin())
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect((int) $customer->fresh()->loyalty_points)->toBe(100);
 
     $transaction = LoyaltyTransaction::where('order_id', $order->id)->sole();
 
@@ -111,9 +118,15 @@ test('points earned are calculated after coupon and after redeemed points discou
         ->and($order->points_redeemed)->toBe(200)
         ->and($order->points_earned)->toBe(89)
         ->and((float) $order->total)->toBe(22800.0) // 17,800 + 5,000 شحن
-        ->and($customer->fresh()->loyalty_points)->toBe(500 - 200 + 89);
+        ->and($customer->fresh()->loyalty_points)->toBe(300);
 
-    expect(LoyaltyTransaction::where('order_id', $order->id)->where('type', 'redeem')->sole()->points)->toBe(-200)
+    expect(LoyaltyTransaction::where('order_id', $order->id)->where('type', 'redeem')->sole()->points)->toBe(-200);
+
+    $this->actingAs(loyaltyAdmin())
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect((int) $customer->fresh()->loyalty_points)->toBe(389)
         ->and(LoyaltyTransaction::where('order_id', $order->id)->where('type', 'earn')->sole()->balance_after)->toBe(389);
 });
 
@@ -169,7 +182,7 @@ test('redemption is rejected when loyalty system is disabled', function () {
     // عند التفعيل القيم الافتراضية تعمل بدون صف إعدادات محفوظ.
     LoyaltySetting::query()->delete();
 
-    expect(app(\App\Services\LoyaltyService::class)->enabled())->toBeTrue();
+    expect(app(LoyaltyService::class)->enabled())->toBeTrue();
 });
 
 test('cancelling an order reverses earned and redeemed points and reactivating restores them', function () {
@@ -181,10 +194,16 @@ test('cancelling an order reverses earned and redeemed points and reactivating r
         ->assertSessionHasNoErrors();
 
     $order = Order::firstOrFail();
-    // 500 - 200 + floor(19,800/1000*5)=99 => 399
-    expect($customer->fresh()->loyalty_points)->toBe(399)
+    // قبل تأكيد الدفع تظهر خصم النقاط فقط، ولا تظهر المكافأة المكتسبة بعد.
+    expect($customer->fresh()->loyalty_points)->toBe(300)
         ->and($order->points_earned)->toBe(99)
         ->and($order->points_redeemed)->toBe(200);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect($customer->fresh()->loyalty_points)->toBe(399);
 
     $this->actingAs($admin)
         ->patch(route('admin.orders.updateStatus', $order), ['status' => 'cancelled'])
@@ -201,8 +220,14 @@ test('cancelling an order reverses earned and redeemed points and reactivating r
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
-    expect($customer->fresh()->loyalty_points)->toBe(399)
+    expect($customer->fresh()->loyalty_points)->toBe(300)
         ->and($product->fresh()->stock)->toBe(9);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect($customer->fresh()->loyalty_points)->toBe(399);
 
     // الإلغاء ثم الحذف لا يعكس النقاط مرتين.
     $this->actingAs($admin)->patch(route('admin.orders.updateStatus', $order), ['status' => 'cancelled']);
@@ -220,6 +245,12 @@ test('deleting a non-cancelled order reverses its points', function () {
     loyaltyCheckout($customer, $product)->assertSessionHasNoErrors();
 
     $order = Order::firstOrFail();
+    expect($customer->fresh()->loyalty_points)->toBe(0);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'delivered'])
+        ->assertSessionHasNoErrors();
+
     expect($customer->fresh()->loyalty_points)->toBe(100);
 
     $this->actingAs($admin)
@@ -354,6 +385,10 @@ test('customer loyalty page shows the balance and transaction history', function
     loyaltyCheckout($customer, $product, ['points_to_redeem' => 200])->assertSessionHasNoErrors();
     $order = Order::firstOrFail();
 
+    $this->actingAs(loyaltyAdmin())
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
     $this->actingAs($customer)
         ->get(route('loyalty.index'))
         ->assertOk()
@@ -420,10 +455,14 @@ test('net loyalty statistics exclude reversed and refunded points and restore af
     $admin = loyaltyAdmin();
     $customer = User::factory()->create(['loyalty_points' => 500]);
     $product = loyaltyProduct(20000);
-    $loyalty = app(\App\Services\LoyaltyService::class);
+    $loyalty = app(LoyaltyService::class);
 
     loyaltyCheckout($customer, $product, ['points_to_redeem' => 200])->assertSessionHasNoErrors();
     $order = Order::firstOrFail();
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
 
     expect($loyalty->totalEarned($customer))->toBe(99)
         ->and($loyalty->totalRedeemed($customer))->toBe(200);
@@ -453,6 +492,13 @@ test('net loyalty statistics exclude reversed and refunded points and restore af
     $this->actingAs($admin)
         ->patch(route('admin.orders.updateStatus', $order), ['status' => 'pending'])
         ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($loyalty->totalEarned($customer))->toBe(0)
+        ->and($loyalty->totalRedeemed($customer))->toBe(200);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
         ->assertSessionHasNoErrors();
 
     expect($loyalty->totalEarned($customer))->toBe(99)
@@ -493,7 +539,7 @@ test('negative loyalty balance shows a clear warning instead of a redeemable amo
         ->assertSee('-150')
         ->assertDontSee('نقطة متاحة للاستبدال');
 
-    expect(app(\App\Services\LoyaltyService::class)->maxRedeemablePoints($customer, 20000))->toBe(0);
+    expect(app(LoyaltyService::class)->maxRedeemablePoints($customer, 20000))->toBe(0);
 });
 
 test('admin loyalty validation errors keep old input and open the matching adjustment form', function () {

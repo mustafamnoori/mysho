@@ -221,10 +221,12 @@
                             <div class="mb-6 rounded-xl border border-rose-200/80 bg-rose-50/70 p-4 dark:border-rose-900/30 dark:bg-rose-900/10">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h3 class="text-sm font-bold text-rose-800 dark:text-rose-300"><i class="fa-solid fa-gift ml-1"></i> بطاقة الهدايا</h3>
-                                    <form action="{{ route('cart.removeGiftCard') }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="text-xs font-bold text-red-500 hover:underline">إزالة البطاقة</button>
-                                    </form>
+                                    <button type="submit"
+                                            formaction="{{ route('cart.removeGiftCard') }}"
+                                            formmethod="POST"
+                                            class="text-xs font-bold text-red-500 hover:underline">
+                                        إزالة البطاقة
+                                    </button>
                                 </div>
                                 <p class="mt-2 font-mono text-sm font-extrabold tracking-wider text-gray-900 dark:text-white" dir="ltr">{{ $giftCardApplied->code }}</p>
                                 <p class="mt-1 text-xs leading-6 text-gray-600 dark:text-gray-400">
@@ -236,20 +238,26 @@
                         @else
                             <div class="mb-6 rounded-xl border border-gray-100 bg-sheinLight/60 p-4 dark:border-gray-800 dark:bg-gray-800/40">
                                 <h3 class="text-sm font-bold text-gray-800 dark:text-gray-200"><i class="fa-solid fa-gift ml-1 text-sheinPink"></i> بطاقة الهدايا</h3>
-                                <form action="{{ route('cart.applyGiftCard') }}" method="POST" class="mt-3">
-                                    @csrf
+                                <div class="mt-3">
                                     <div class="flex gap-2">
                                         <input type="text" name="gift_card_code" value="{{ old('gift_card_code') }}" placeholder="GC-XXXX-XXXX-XXXX" dir="ltr"
                                                class="w-full rounded-xl border-2 {{ $errors->has('gift_card_code') ? 'border-red-500' : 'border-transparent' }} bg-white p-3 text-sm font-bold uppercase outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
-                                        <button type="submit" class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-black dark:bg-gray-700 dark:hover:bg-gray-600">تطبيق</button>
+                                        <button type="submit"
+                                                formaction="{{ route('cart.applyGiftCard') }}"
+                                                formmethod="POST"
+                                                class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-black dark:bg-gray-700 dark:hover:bg-gray-600">
+                                            تطبيق
+                                        </button>
                                     </div>
                                     <x-input-error :messages="$errors->get('gift_card_code')" class="mt-2" />
-                                </form>
+                                </div>
                                 <p class="mt-2 text-[11px] leading-5 text-gray-500 dark:text-gray-400">أدخل كود بطاقة هدايا لاستخدام رصيدها كخصم على هذا الطلب.</p>
                             </div>
                         @endif
 
-                        <button type="submit" class="w-full bg-sheinPink hover:bg-red-600 text-white text-lg font-bold py-4 rounded-xl transition shadow-lg flex justify-center items-center gap-2">
+                        <button type="submit"
+                                data-checkout-submit
+                                class="w-full bg-sheinPink hover:bg-red-600 text-white text-lg font-bold py-4 rounded-xl transition shadow-lg flex justify-center items-center gap-2">
                             <i class="fa-solid fa-shield-check"></i> تأكيد الطلب النهائي
                         </button>
                     </form>

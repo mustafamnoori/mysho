@@ -43,10 +43,10 @@ class ReferralController extends Controller
         $link = route('referrals.join', ['code' => $code]);
 
         $shareText = $settings->enabled()
-            ? "تسوّق من متجري عبر رابط دعوتي: احصل على {$settings->referred_points} نقطة مكافأة بعد أول طلب، وسأحصل أنا أيضاً على {$settings->referrer_points} نقطة. {$link}"
+            ? "تسوّق من متجري عبر رابط دعوتي: احصل على {$settings->referred_points} نقطة مكافأة بعد تأكيد أو تسليم أول طلب، وسأحصل أنا أيضاً على {$settings->referrer_points} نقطة. {$link}"
             : "تسوّق من متجري عبر رابط دعوتي: {$link}";
 
-        $whatsappShareUrl = 'https://wa.me/?text=' . rawurlencode($shareText);
+        $whatsappShareUrl = 'https://wa.me/?text='.rawurlencode($shareText);
 
         $invited = Referral::where('referrer_id', $user->id)
             ->with('referred')

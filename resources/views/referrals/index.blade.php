@@ -11,7 +11,7 @@
         <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white md:text-3xl">برنامج الإحالة</h1>
-                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">شارك رابطك الخاص مع أصدقائك؛ عند تنفيذ أول طلب لصديقك تحصلان معاً على نقاط ولاء.</p>
+                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">شارك رابطك الخاص مع أصدقائك؛ بعد تأكيد أول طلب مدفوع أو تسليمه تحصلان معاً على نقاط ولاء.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('loyalty.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-700 transition hover:bg-amber-100 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
@@ -40,7 +40,7 @@
                     رابط الإحالة الخاص بك
                 </h2>
                 <p class="mt-2 text-xs leading-6 text-gray-600 dark:text-gray-400">
-                    هذا الرابط خاص بحسابك. كل صديق يسجّل من خلاله ويُتم أول طلب يمنحك
+                    هذا الرابط خاص بحسابك. كل صديق يسجّل من خلاله ويُدفع ويُسلّم أول طلب يمنحك
                     <strong class="text-amber-700 dark:text-amber-400">{{ number_format((int) $settings->referrer_points) }} نقطة</strong>
                     ويمنحه
                     <strong class="text-sheinPink">{{ number_format((int) $settings->referred_points) }} نقطة</strong>.
@@ -117,7 +117,7 @@
             <ol class="space-y-2 text-sm leading-7 text-gray-600 dark:text-gray-400">
                 <li>1. انسخ رابطك الخاص أو شاركه مباشرة مع أصدقائك عبر واتساب.</li>
                 <li>2. يسجّل صديقك حساباً جديداً من خلال رابطك، فيُربط تلقائياً بدعوتك.</li>
-                <li>3. عند تنفيذ صديقك لأول طلب، تُضاف إلى رصيدك <strong class="text-amber-700 dark:text-amber-400">{{ number_format((int) $settings->referrer_points) }} نقطة</strong> وإلى رصيده <strong class="text-sheinPink">{{ number_format((int) $settings->referred_points) }} نقطة</strong>.</li>
+                <li>3. عند تأكيد دفع صديقك لأول طلب أو تسليمه، تُضاف إلى رصيدك <strong class="text-amber-700 dark:text-amber-400">{{ number_format((int) $settings->referrer_points) }} نقطة</strong> وإلى رصيده <strong class="text-sheinPink">{{ number_format((int) $settings->referred_points) }} نقطة</strong>.</li>
                 <li>4. إذا أُلغي ذلك الطلب تُسحب المكافأة من الطرفين وتُعاد عند إعادة تفعيل الطلب.</li>
             </ol>
         </div>

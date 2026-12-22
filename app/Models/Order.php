@@ -29,6 +29,7 @@ class Order extends Model
         'points_earned',
         'points_redeemed',
         'points_discount',
+        'loyalty_rewarded_at',
     ];
 
     protected $attributes = [
@@ -45,6 +46,7 @@ class Order extends Model
         'points_earned' => 'integer',
         'points_redeemed' => 'integer',
         'points_discount' => 'float',
+        'loyalty_rewarded_at' => 'datetime',
         'gift_card_id' => 'integer',
         'gift_card_discount' => 'float',
     ];

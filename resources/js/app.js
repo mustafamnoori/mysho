@@ -401,6 +401,26 @@ document.querySelectorAll('[data-auto-submit]').forEach((field) => {
     field.addEventListener('change', () => field.form?.requestSubmit());
 });
 
+const checkoutForm = document.querySelector('form[action*="/checkout"]');
+const checkoutSubmit = checkoutForm?.querySelector('[data-checkout-submit]');
+
+checkoutForm?.addEventListener('submit', (event) => {
+    const submitter = event.submitter;
+
+    if (! submitter || submitter !== checkoutSubmit) {
+        return;
+    }
+
+    if (checkoutSubmit.disabled) {
+        event.preventDefault();
+        return;
+    }
+
+    checkoutSubmit.disabled = true;
+    checkoutSubmit.classList.add('opacity-70', 'cursor-not-allowed');
+    checkoutSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري تأكيد الطلب...';
+});
+
 // ننظّف رابط الفلاتر من الحقول الفارغة (category=&size=... تصبح category فقط).
 document.querySelectorAll('form[data-filter-form]').forEach((form) => {
     form.addEventListener('formdata', (event) => {

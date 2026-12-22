@@ -5,6 +5,7 @@
 @section('content')
     @php
         $programEnabled = $settings->enabled();
+        $loyaltyEnabled = $loyaltySetting->enabled() && $pointValue > 0;
         $defaultSendTo = old('send_to', 'gift');
         $minAmount = (float) $settings->min_amount;
         $maxAmount = (float) $settings->max_amount;
@@ -14,7 +15,7 @@
         <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white md:text-3xl">بطاقات الهدايا</h1>
-                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">اشترِ رصيداً وأرسله كهدية لمن تحب عبر البريد الإلكتروني؛ يستخدمه المستلم كخصم عند إتمام طلباته.</p>
+                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">استبدل نقاط الولاء ببطاقات هدايا محددة وأرسلها لمن تحب عبر البريد الإلكتروني.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('cart.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:border-sheinPink hover:text-sheinPink dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
@@ -29,7 +30,7 @@
         @if(! $programEnabled)
             <div class="mb-8 rounded-2xl border border-yellow-200 bg-yellow-50 p-5 text-sm leading-7 text-yellow-800 dark:border-yellow-900/30 dark:bg-yellow-900/10 dark:text-yellow-300">
                 <i class="fa-solid fa-circle-info ml-1"></i>
-                نظام بطاقات الهدايا متوقف حالياً من قبل إدارة المتجر. يمكنك الاطلاع على بطاقاتك السابقة، لكن شراء بطاقات جديدة غير متاح مؤقتاً.
+                نظام بطاقات الهدايا متوقف حالياً من قبل إدارة المتجر. يمكنك الاطلاع على بطاقاتك السابقة، لكن استبدال بطاقات جديدة غير متاح مؤقتاً.
             </div>
         @endif
 
@@ -63,10 +64,11 @@
                             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-sheinPink shadow-sm dark:bg-gray-900">
                                 <i class="fa-solid fa-gift"></i>
                             </span>
-                            اشترِ بطاقة هدايا
+                            استبدل نقاطك ببطاقة هدايا
                         </h2>
                         <p class="mt-2 text-xs leading-6 text-gray-600 dark:text-gray-400">
-                            القيمة من {{ number_format($minAmount, 0) }} د.ع إلى {{ number_format($maxAmount, 0) }} د.ع.
+                            رصيد نقاطك: <strong>{{ number_format((int) $loyaltyBalance) }} نقطة</strong>.
+                            كل نقطة = {{ rtrim(rtrim(number_format($pointValue, 2, '.', ''), '0'), '.') }} د.ع.
                             @if((int) $settings->expiry_days > 0)
                                 صلاحية البطاقة {{ number_format((int) $settings->expiry_days) }} يوماً من تاريخ الإصدار.
                             @else
@@ -75,15 +77,23 @@
                         </p>
                     </div>
 
-                    @if($programEnabled)
+                    @if($programEnabled && $loyaltyEnabled)
                         <form action="{{ route('gift-cards.store') }}" method="POST" class="space-y-5 p-6" data-gift-card-form>
                             @csrf
 
                             <div>
-                                <label for="amount" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">قيمة بطاقة الهدايا (د.ع)</label>
-                                <input id="amount" type="number" name="amount" inputmode="numeric" step="1" min="{{ $minAmount }}" max="{{ $maxAmount }}" required
-                                       value="{{ old('amount', (int) $minAmount) }}"
-                                       class="w-full rounded-xl border-2 {{ $errors->has('amount') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 font-extrabold outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-800">
+                                <label for="amount" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">اختر قيمة بطاقة الهدايا</label>
+                                <select id="amount" name="amount" required
+                                        class="w-full rounded-xl border-2 {{ $errors->has('amount') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 font-extrabold outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-800">
+                                    @foreach($denominations as $denomination)
+                                        @php
+                                            $requiredPoints = (int) ceil($denomination / $pointValue);
+                                        @endphp
+                                        <option value="{{ (int) $denomination }}" @selected((string) old('amount', (int) $denominations[0]) === (string) (int) $denomination)>
+                                            {{ number_format((float) $denomination, 0) }} د.ع — {{ number_format($requiredPoints) }} نقطة
+                                        </option>
+                                    @endforeach
+                                </select>
                                 <x-input-error :messages="$errors->get('amount')" class="mt-2" />
                             </div>
 
@@ -92,7 +102,7 @@
                                 <select id="send_to" name="send_to" required data-gift-card-send-to
                                         class="w-full rounded-xl border-2 {{ $errors->has('send_to') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 text-sm font-bold outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-800">
                                     <option value="gift" @selected($defaultSendTo === 'gift')>إرسالها كهدية لشخص آخر</option>
-                                    <option value="self" @selected($defaultSendTo === 'self')>شراء لنفسي للاستخدام الشخصي</option>
+                                    <option value="self" @selected($defaultSendTo === 'self')>استلامها للاستخدام الشخصي</option>
                                 </select>
                                 <x-input-error :messages="$errors->get('send_to')" class="mt-2" />
                             </div>
@@ -133,7 +143,7 @@
                             </div>
 
                             <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3.5 font-bold text-white shadow-lg transition hover:bg-red-600">
-                                <i class="fa-solid fa-paper-plane"></i> شراء البطاقة وإرسالها بالبريد
+                                <i class="fa-solid fa-coins"></i> استبدال النقاط وإرسال البطاقة
                             </button>
                         </form>
                     @else

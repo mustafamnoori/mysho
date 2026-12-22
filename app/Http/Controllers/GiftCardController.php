@@ -5,14 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\GiftCard;
 use App\Models\GiftCardTransaction;
 use App\Services\GiftCardService;
+use App\Services\LoyaltyService;
 use App\Services\StoreMailer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class GiftCardController extends Controller
 {
-    public function index(Request $request, GiftCardService $giftCards)
+    public function index(Request $request, GiftCardService $giftCards, LoyaltyService $loyalty)
     {
         $user = $request->user();
         $settings = $giftCards->settings();
@@ -56,6 +58,11 @@ class GiftCardController extends Controller
             ),
         ];
 
+        $loyaltySetting = $loyalty->settings();
+        $pointValue = (float) $loyaltySetting->point_value;
+        $loyaltyBalance = $loyalty->balance($user);
+        $denominations = $giftCards->denominations();
+
         $transactions = GiftCardTransaction::with(['giftCard', 'order'])
             ->where(function ($query) use ($user, $emailLower) {
                 $query->where('user_id', $user->id)
@@ -75,6 +82,10 @@ class GiftCardController extends Controller
             'receivedCards',
             'stats',
             'transactions',
+            'loyaltySetting',
+            'loyaltyBalance',
+            'pointValue',
+            'denominations',
         ));
     }
 
@@ -88,11 +99,10 @@ class GiftCardController extends Controller
             ]);
         }
 
-        $min = max(1, (float) $settings->min_amount);
-        $max = max($min, (float) $settings->max_amount);
+        $denominations = $giftCards->denominations();
 
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:' . $min, 'max:' . $max],
+            'amount' => ['required', 'numeric', Rule::in($denominations)],
             'send_to' => ['required', 'in:gift,self'],
             'recipient_name' => ['nullable', 'string', 'max:120', 'required_if:send_to,gift'],
             'recipient_email' => ['nullable', 'email', 'max:190', 'required_if:send_to,gift'],
@@ -100,9 +110,8 @@ class GiftCardController extends Controller
             'message' => ['nullable', 'string', 'max:500'],
         ], [
             'amount.required' => 'أدخل قيمة بطاقة الهدايا.',
-            'amount.numeric' => 'قيمة بطاقة الهدايا يجب أن تكون رقماً.',
-            'amount.min' => 'الحد الأدنى لقيمة بطاقة الهدايا هو ' . number_format($min, 0) . ' د.ع.',
-            'amount.max' => 'الحد الأقصى لقيمة بطاقة الهدايا هو ' . number_format($max, 0) . ' د.ع.',
+            'amount.numeric' => 'قيمة بطاقة الهدايا غير صالحة.',
+            'amount.in' => 'اختر إحدى قيم بطاقات الهدايا المتاحة.',
             'send_to.required' => 'اختر طريقة الاستلام.',
             'send_to.in' => 'طريقة الاستلام المحددة غير صالحة.',
             'recipient_name.required_if' => 'أدخل اسم مستلم الهدية.',
@@ -132,6 +141,6 @@ class GiftCardController extends Controller
 
         return redirect()
             ->route('gift-cards.index')
-            ->with('success', 'تم إصدار بطاقة الهدايا بنجاح وإرسالها إلى ' . $recipientLabel . ' بالبريد الإلكتروني.');
+            ->with('success', 'تم إصدار بطاقة الهدايا بنجاح وإرسالها إلى '.$recipientLabel.' بالبريد الإلكتروني.');
     }
 }

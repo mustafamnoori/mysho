@@ -6,6 +6,7 @@ use App\Models\Coupon;
 use App\Models\GiftCard;
 use App\Models\GiftCardSetting;
 use App\Models\GiftCardTransaction;
+use App\Models\LoyaltyTransaction;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingZone;
@@ -13,6 +14,8 @@ use App\Models\User;
 use App\Services\GiftCardService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 uses(RefreshDatabase::class);
 
@@ -22,8 +25,8 @@ function giftCardProduct(float $price = 20000, int $stock = 10): Product
     $counter++;
 
     return Product::create([
-        'name' => 'منتج بطاقة هدايا ' . $counter,
-        'slug' => 'gift-card-product-' . $counter,
+        'name' => 'منتج بطاقة هدايا '.$counter,
+        'slug' => 'gift-card-product-'.$counter,
         'price' => $price,
         'stock' => $stock,
     ]);
@@ -51,7 +54,7 @@ function giftCardMake(array $overrides = []): GiftCard
     $counter++;
 
     return GiftCard::create(array_merge([
-        'code' => 'GC-TEST-' . str_pad((string) $counter, 4, '0', STR_PAD_LEFT) . '-ABCD',
+        'code' => 'GC-TEST-'.str_pad((string) $counter, 4, '0', STR_PAD_LEFT).'-ABCD',
         'initial_balance' => 50000,
         'balance' => 50000,
         'status' => GiftCard::STATUS_ACTIVE,
@@ -91,7 +94,7 @@ function giftCardCheckout(User $user, Product $product, ?string $code = null, ar
 test('a customer can buy a gift card and the recipient receives it by email', function () {
     Mail::fake();
 
-    $buyer = User::factory()->create(['name' => 'المرسل علي']);
+    $buyer = User::factory()->create(['name' => 'المرسل علي', 'loyalty_points' => 100000]);
     $recipient = User::factory()->create(['name' => 'المستلم سارة', 'email' => 'sara@example.com']);
 
     $this->actingAs($buyer)
@@ -129,6 +132,12 @@ test('a customer can buy a gift card and the recipient receives it by email', fu
         ->and($purchase->user_id)->toBe($buyer->id)
         ->and($purchase->gift_card_id)->toBe($card->id);
 
+    $pointsRedeem = LoyaltyTransaction::where('type', 'gift_card')->sole();
+
+    expect((int) $pointsRedeem->points)->toBe(-50000)
+        ->and((int) $pointsRedeem->balance_after)->toBe(50000)
+        ->and((int) $buyer->fresh()->loyalty_points)->toBe(50000);
+
     Mail::assertSent(GiftCardMail::class, function (GiftCardMail $mail) use ($card) {
         if (! $mail->hasTo('sara@example.com') || ! $mail->giftCard->is($card)) {
             return false;
@@ -154,11 +163,11 @@ test('a customer can buy a gift card and the recipient receives it by email', fu
 test('a customer can buy a gift card for themselves and see it on the gift cards page', function () {
     Mail::fake();
 
-    $buyer = User::factory()->create(['name' => 'ليلى', 'email' => 'laila@example.com']);
+    $buyer = User::factory()->create(['name' => 'ليلى', 'email' => 'laila@example.com', 'loyalty_points' => 50000]);
 
     $this->actingAs($buyer)
         ->post(route('gift-cards.store'), [
-            'amount' => 30000,
+            'amount' => 25000,
             'send_to' => 'self',
         ])
         ->assertRedirect(route('gift-cards.index'))
@@ -178,14 +187,14 @@ test('a customer can buy a gift card for themselves and see it on the gift cards
         ->assertOk()
         ->assertSee($card->code)
         ->assertSee('بطاقات هدايا اشتريتها')
-        ->assertSee('30,000')
+        ->assertSee('25,000')
         ->assertSee('رصيد متاح للاستخدام');
 });
 
 test('buying a gift card validates amount and recipient fields', function () {
     Mail::fake();
 
-    $buyer = User::factory()->create();
+    $buyer = User::factory()->create(['loyalty_points' => 10000]);
 
     $this->actingAs($buyer)
         ->from(route('gift-cards.index'))
@@ -197,7 +206,7 @@ test('buying a gift card validates amount and recipient fields', function () {
         ])
         ->assertRedirect(route('gift-cards.index'))
         ->assertSessionHasErrors(['amount', 'recipient_name', 'recipient_email'])
-        ->assertSessionHasErrors('amount', 'الحد الأدنى لقيمة بطاقة الهدايا هو 5,000 د.ع.');
+        ->assertSessionHasErrors('amount', 'اختر إحدى قيم بطاقات الهدايا المتاحة.');
 
     $this->actingAs($buyer)
         ->from(route('gift-cards.index'))
@@ -213,6 +222,28 @@ test('buying a gift card validates amount and recipient fields', function () {
     Mail::assertNothingSent();
 });
 
+test('gift card exchange rejects an insufficient loyalty balance', function () {
+    Mail::fake();
+
+    $buyer = User::factory()->create(['loyalty_points' => 1000]);
+
+    $this->actingAs($buyer)
+        ->from(route('gift-cards.index'))
+        ->post(route('gift-cards.store'), [
+            'amount' => 5000,
+            'send_to' => 'self',
+        ])
+        ->assertSessionHasErrors('amount')
+        ->assertSessionHasErrors('amount', 'رصيد نقاطك الحالي 1,000 نقطة');
+
+    expect(GiftCard::count())->toBe(0)
+        ->and(GiftCardTransaction::count())->toBe(0)
+        ->and(LoyaltyTransaction::count())->toBe(0)
+        ->and((int) $buyer->fresh()->loyalty_points)->toBe(1000);
+
+    Mail::assertNothingSent();
+});
+
 test('gift card purchase respects custom settings and can be disabled', function () {
     Mail::fake();
 
@@ -223,7 +254,7 @@ test('gift card purchase respects custom settings and can be disabled', function
         'expiry_days' => 30,
     ]);
 
-    $buyer = User::factory()->create();
+    $buyer = User::factory()->create(['loyalty_points' => 100000]);
 
     $this->actingAs($buyer)
         ->from(route('gift-cards.index'))
@@ -232,11 +263,11 @@ test('gift card purchase respects custom settings and can be disabled', function
             'send_to' => 'self',
         ])
         ->assertSessionHasErrors('amount')
-        ->assertSessionHasErrors('amount', 'الحد الأدنى لقيمة بطاقة الهدايا هو 10,000 د.ع.');
+        ->assertSessionHasErrors('amount', 'اختر إحدى قيم بطاقات الهدايا المتاحة.');
 
     $this->actingAs($buyer)
         ->post(route('gift-cards.store'), [
-            'amount' => 20000,
+            'amount' => 25000,
             'send_to' => 'self',
         ])
         ->assertSessionHasNoErrors();
@@ -319,12 +350,58 @@ test('applying a gift card to the cart validates the code and can be removed', f
         ->assertSee('إزالة');
 
     $this->actingAs($user)
+        ->withSession([
+            'gift_card_code' => $valid->code,
+            'cart' => [
+                $product->id => ['product_id' => $product->id, 'quantity' => 1],
+            ],
+        ])
+        ->get(route('checkout.index'))
+        ->assertOk()
+        ->assertSee('formaction="'.route('cart.removeGiftCard').'"', false)
+        ->assertSee('data-checkout-submit', false)
+        ->assertDontSee('<form action="'.route('cart.removeGiftCard').'"', false);
+
+    $this->actingAs($user)
         ->withSession(['gift_card_code' => $valid->code])
         ->post(route('cart.removeGiftCard'))
         ->assertRedirect()
         ->assertSessionHas('success');
 
     expect(session('gift_card_code'))->toBeNull();
+    expect((float) $valid->fresh()->balance)->toBe(15000.0)
+        ->and($valid->fresh()->status)->toBe(GiftCard::STATUS_ACTIVE);
+});
+
+test('removing a gift card at checkout leaves its balance usable for a later order', function () {
+    $user = User::factory()->create();
+    $product = giftCardProduct(20000);
+    $card = giftCardMake([
+        'initial_balance' => 10000,
+        'balance' => 10000,
+    ]);
+
+    giftCardCheckout($user, $product, null)
+        ->assertSessionHasNoErrors();
+
+    $order = Order::sole();
+
+    expect((float) $card->fresh()->balance)->toBe(10000.0)
+        ->and($card->fresh()->status)->toBe(GiftCard::STATUS_ACTIVE)
+        ->and((float) $order->gift_card_discount)->toBe(0.0);
+
+    $this->actingAs($user)
+        ->withSession(['gift_card_code' => $card->code])
+        ->post(route('cart.removeGiftCard'))
+        ->assertRedirect()
+        ->assertSessionHas('success');
+
+    giftCardCheckout($user->fresh(), $product, null)
+        ->assertSessionHasNoErrors();
+
+    expect(Order::count())->toBe(2)
+        ->and((float) $card->fresh()->balance)->toBe(10000.0)
+        ->and($card->fresh()->status)->toBe(GiftCard::STATUS_ACTIVE);
 });
 
 test('checkout redeems the gift card balance, records the transaction and shows it on the invoice', function () {
@@ -461,8 +538,14 @@ test('gift card discount is applied after coupon and loyalty points', function (
         ->and((int) $order->points_earned)->toBe(85)
         ->and((float) $card->balance)->toBe(8000.0)
         ->and((int) $coupon->used_count)->toBe(1)
-        ->and($user->fresh()->loyalty_points)->toBe(85)
+        ->and($user->fresh()->loyalty_points)->toBe(0)
         ->and((float) GiftCardTransaction::where('type', 'redeem')->sole()->amount)->toBe(-22000.0);
+
+    $this->actingAs(giftCardAdmin())
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
+    expect((int) $user->fresh()->loyalty_points)->toBe(85);
 
     $this->actingAs($user)
         ->get(route('orders.invoice', $order))
@@ -829,6 +912,25 @@ test('gift card email template is listed and previewable in the admin mail cente
         ->assertSee('GC-DEMO-7K9M-2XQ4')
         ->assertSee('50,000')
         ->assertSee('صديق تجريبي');
+});
+
+test('gift cards cannot be issued with a zero or negative balance', function () {
+    $buyer = User::factory()->create();
+
+    expect(fn () => app(GiftCardService::class)->issue($buyer, [
+        'amount' => 0,
+        'send_to' => 'self',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => GiftCard::create([
+        'code' => 'GC-ZERO-0000-0000',
+        'initial_balance' => 0,
+        'balance' => 0,
+        'status' => GiftCard::STATUS_ACTIVE,
+        'purchaser_id' => $buyer->id,
+    ]))->toThrow(InvalidArgumentException::class);
+
+    expect(GiftCard::count())->toBe(0);
 });
 
 test('gift card service generates unique codes and exposes usable state', function () {

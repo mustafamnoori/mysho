@@ -16,8 +16,8 @@ function referralProduct(float $price = 20000, int $stock = 10): Product
     $counter++;
 
     return Product::create([
-        'name' => 'منتج إحالة ' . $counter,
-        'slug' => 'referral-product-' . $counter,
+        'name' => 'منتج إحالة '.$counter,
+        'slug' => 'referral-product-'.$counter,
         'price' => $price,
         'stock' => $stock,
     ]);
@@ -67,7 +67,7 @@ function referralRegister(?string $code = null, array $overrides = [])
     return test()
         ->withSession($code ? ['referral_code' => $code] : [])
         ->post(route('register'), array_merge([
-            'name' => 'عميل مدعو ' . $counter,
+            'name' => 'عميل مدعو '.$counter,
             'email' => "invited{$counter}@example.com",
             'password' => 'password',
             'password_confirmation' => 'password',
@@ -88,7 +88,7 @@ test('every customer gets a unique referral code and the short link prepares reg
         ->assertOk()
         ->assertSee('سالم الداعي')
         ->assertSee('name="referral_code"', false)
-        ->assertSee('value="' . $first->referral_code . '"', false);
+        ->assertSee('value="'.$first->referral_code.'"', false);
 
     $this->flushSession();
 
@@ -158,6 +158,13 @@ test('the first order of a referred customer rewards both parties exactly once',
 
     $order = Order::firstOrFail();
 
+    expect($invited->fresh()->loyalty_points)->toBe(0)
+        ->and($referrer->fresh()->loyalty_points)->toBe(0);
+
+    $this->actingAs(referralAdmin())
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
+
     // المدعو: 100 نقطة من الطلب + مكافأة الإحالة، والداعي: مكافأة الإحالة فقط.
     expect($invited->fresh()->loyalty_points)->toBe(100 + $settings->referred_points)
         ->and($referrer->fresh()->loyalty_points)->toBe($settings->referrer_points)
@@ -201,6 +208,11 @@ test('referral rewards use the configured amounts for both parties', function ()
 
     app(ReferralService::class)->attach($invited, $referrer->referral_code);
     referralCheckout($invited, $product)->assertSessionHasNoErrors();
+    $order = Order::firstOrFail();
+
+    $this->actingAs(referralAdmin())
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
 
     expect($referrer->fresh()->loyalty_points)->toBe(300)
         ->and($invited->fresh()->loyalty_points)->toBe(100 + 75);
@@ -221,15 +233,18 @@ test('no referral reward is granted while the program is disabled until it is en
     referralCheckout($invited, $product)->assertSessionHasNoErrors();
 
     expect($referrer->fresh()->loyalty_points)->toBe(0)
-        ->and($invited->fresh()->loyalty_points)->toBe(100) // نقاط الطلب العادية فقط
+        ->and($invited->fresh()->loyalty_points)->toBe(0)
         ->and($referral->fresh()->status)->toBe(Referral::STATUS_PENDING);
 
     ReferralSetting::query()->update(['is_enabled' => true]);
 
-    referralCheckout($invited->fresh(), $product)->assertSessionHasNoErrors();
+    $firstOrder = Order::firstOrFail();
+    $this->actingAs(referralAdmin())
+        ->patch(route('admin.orders.updateStatus', $firstOrder), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
 
     expect($referrer->fresh()->loyalty_points)->toBe(100)
-        ->and($invited->fresh()->loyalty_points)->toBe(250) // 100 + 100 من الطلبين + 50 إحالة
+        ->and($invited->fresh()->loyalty_points)->toBe(150)
         ->and($referral->fresh()->status)->toBe(Referral::STATUS_REWARDED)
         ->and($referral->fresh()->order_id)->toBe(Order::latest('id')->first()->id);
 });
@@ -244,6 +259,13 @@ test('cancelling the first order reverses referral rewards and reactivating or d
     referralCheckout($invited, $product)->assertSessionHasNoErrors();
 
     $order = Order::firstOrFail();
+
+    expect($referrer->fresh()->loyalty_points)->toBe(0)
+        ->and($invited->fresh()->loyalty_points)->toBe(0);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
 
     expect($referrer->fresh()->loyalty_points)->toBe(100)
         ->and($invited->fresh()->loyalty_points)->toBe(150);
@@ -260,6 +282,15 @@ test('cancelling the first order reverses referral rewards and reactivating or d
 
     $this->actingAs($admin)
         ->patch(route('admin.orders.updateStatus', $order), ['status' => 'pending'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($referrer->fresh()->loyalty_points)->toBe(0)
+        ->and($invited->fresh()->loyalty_points)->toBe(0)
+        ->and(Referral::sole()->status)->toBe(Referral::STATUS_REVERSED);
+
+    $this->actingAs($admin)
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
@@ -295,6 +326,11 @@ test('customer referrals page shows the private link, invited friends and receiv
         ->assertSee('بانتظار أول طلب');
 
     referralCheckout($invited, $product)->assertSessionHasNoErrors();
+    $order = Order::firstOrFail();
+
+    $this->actingAs(referralAdmin())
+        ->patch(route('admin.orders.updateStatus', $order), ['status' => 'paid'])
+        ->assertSessionHasNoErrors();
 
     $this->actingAs($referrer)
         ->get(route('referrals.index'))

@@ -47,8 +47,6 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            // لا تُستخدم عنوان الصفحة هنا؛ القيمة الفارغة تجعل المكوّن يستخدم
-            // عنوان الصفحة من القسم نفسه (fallback-title).
             $seo = app(SeoService::class)->forDefaults();
             $seo['title'] = null;
 

@@ -6,7 +6,6 @@ use App\Models\Order;
 use App\Models\Referral;
 use App\Models\ReferralSetting;
 use App\Models\User;
-use Illuminate\Support\Str;
 
 /**
  * برنامج الإحالة:
@@ -92,7 +91,7 @@ class ReferralService
      */
     public function rewardForOrder(Order $order, ?int $createdBy = null): ?Referral
     {
-        if (! $order->user_id) {
+        if (! $order->user_id || ! in_array($order->status, ['paid', 'delivered'], true)) {
             return null;
         }
 
@@ -214,46 +213,6 @@ class ReferralService
      */
     public function restoreForOrder(Order $order, ?int $createdBy = null): ?Referral
     {
-        $referral = Referral::where('order_id', $order->id)
-            ->where('status', Referral::STATUS_REVERSED)
-            ->lockForUpdate()
-            ->first();
-
-        if (! $referral) {
-            return null;
-        }
-
-        $referrer = User::whereKey($referral->referrer_id)->lockForUpdate()->first();
-        $referred = User::whereKey($referral->referred_id)->lockForUpdate()->first();
-
-        if ($referrer && $referral->referrer_points > 0) {
-            $this->loyalty->addPoints(
-                $referrer,
-                (int) $referral->referrer_points,
-                'referral',
-                $order,
-                "إعادة مكافأة الإحالة: إعادة تفعيل الطلب {$order->order_number}",
-                $createdBy,
-            );
-        }
-
-        if ($referred && $referral->referred_points > 0) {
-            $this->loyalty->addPoints(
-                $referred,
-                (int) $referral->referred_points,
-                'referral',
-                $order,
-                "إعادة مكافأة الإحالة: إعادة تفعيل الطلب {$order->order_number}",
-                $createdBy,
-            );
-        }
-
-        $referral->forceFill([
-            'status' => Referral::STATUS_REWARDED,
-            'rewarded_at' => now(),
-            'reversed_at' => null,
-        ])->save();
-
-        return $referral;
+        return null;
     }
 }

@@ -7,7 +7,7 @@
         <div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h1 class="text-2xl font-extrabold text-gray-900 dark:text-white md:text-3xl">نقاط الولاء</h1>
-                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">اكسب النقاط مع كل طلب واستبدلها كخصم على مشترياتك القادمة.</p>
+                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">اكسب النقاط بعد تأكيد الدفع أو التسليم واستبدلها كخصم على مشترياتك القادمة.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('referrals.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-700 transition hover:border-amber-300 hover:bg-amber-100 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
@@ -57,7 +57,7 @@
             <div class="mb-8 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-sheinDark">
                 <h2 class="mb-4 text-lg font-bold text-gray-900 dark:text-white"><i class="fa-solid fa-circle-info ml-1 text-sheinPink"></i> كيف يعمل نظام النقاط؟</h2>
                 <ul class="space-y-2 text-sm leading-7 text-gray-600 dark:text-gray-400">
-                    <li>• تكسب <strong class="text-gray-900 dark:text-white">{{ rtrim(rtrim(number_format((float) $settings->earn_rate, 2, '.', ''), '0'), '.') }} نقطة</strong> عن كل <strong>1,000 د.ع</strong> من قيمة مشترياتك بعد الخصومات (بدون تكلفة التوصيل).</li>
+                    <li>• تكسب <strong class="text-gray-900 dark:text-white">{{ rtrim(rtrim(number_format((float) $settings->earn_rate, 2, '.', ''), '0'), '.') }} نقطة</strong> عن كل <strong>1,000 د.ع</strong> بعد تأكيد دفع الطلب أو تسليمه، وقيمة مشترياتك بعد الخصومات (بدون التوصيل).</li>
                     <li>• كل نقطة تساوي <strong class="text-gray-900 dark:text-white">{{ rtrim(rtrim(number_format((float) $settings->point_value, 2, '.', ''), '0'), '.') }} د.ع</strong> عند استبدالها كخصم في صفحة إتمام الطلب.</li>
                     <li>• الحد الأدنى لاستخدام النقاط هو {{ number_format((int) $settings->min_redeem_points) }} نقطة، وبحد أقصى {{ (int) $settings->max_redeem_percent }}% من قيمة الطلب بعد الكوبون.</li>
                     <li>• عند إلغاء أي طلب تُعاد النقاط التي استبدلتها ويُسحب ما اكتسبته من ذلك الطلب.</li>

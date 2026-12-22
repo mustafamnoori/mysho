@@ -5,11 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 class GiftCard extends Model
 {
     public const STATUS_ACTIVE = 'active';
+
     public const STATUS_USED = 'used';
+
     public const STATUS_DISABLED = 'disabled';
 
     public const STATUSES = [
@@ -47,6 +50,48 @@ class GiftCard extends Model
         'balance' => 0,
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (GiftCard $card) {
+            $initialBalance = round((float) $card->initial_balance, 2);
+            $balance = round((float) $card->balance, 2);
+
+            if ($initialBalance <= 0) {
+                throw new InvalidArgumentException('لا يمكن إصدار بطاقة هدايا برصيد أصلي صفر أو سالب.');
+            }
+
+            if ($balance < 0) {
+                throw new InvalidArgumentException('رصيد بطاقة الهدايا لا يمكن أن يكون سالباً.');
+            }
+
+            $card->initial_balance = $initialBalance;
+            $card->balance = $balance;
+
+            if ($balance <= 0.009) {
+                $card->balance = 0;
+                $card->status = self::STATUS_USED;
+            }
+        });
+
+        static::updating(function (GiftCard $card) {
+            $card->initial_balance = round((float) $card->initial_balance, 2);
+            $card->balance = round((float) $card->balance, 2);
+
+            if ($card->initial_balance <= 0) {
+                throw new InvalidArgumentException('رصيد بطاقة الهدايا الأصلي لا يمكن أن يكون صفراً أو سالباً.');
+            }
+
+            if ($card->balance < 0) {
+                throw new InvalidArgumentException('رصيد بطاقة الهدايا لا يمكن أن يكون سالباً.');
+            }
+
+            if ($card->balance <= 0.009) {
+                $card->balance = 0;
+                $card->status = self::STATUS_USED;
+            }
+        });
+    }
+
     /**
      * توليد كود بطاقة هدايا فريد بصيغة GC-XXXX-XXXX-XXXX.
      */
@@ -67,7 +112,7 @@ class GiftCard extends Model
                 $groups[] = $part;
             }
 
-            $code = 'GC-' . implode('-', $groups);
+            $code = 'GC-'.implode('-', $groups);
         } while (static::query()->where('code', $code)->exists());
 
         return $code;

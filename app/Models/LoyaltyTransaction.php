@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LoyaltyTransaction extends Model
 {
-    public const TYPES = ['earn', 'redeem', 'refund', 'reverse', 'adjust', 'referral'];
+    public const TYPES = ['earn', 'redeem', 'refund', 'reverse', 'adjust', 'referral', 'gift_card'];
 
     protected $fillable = [
         'user_id',
@@ -33,6 +33,7 @@ class LoyaltyTransaction extends Model
             'reverse' => 'سحب نقاط',
             'adjust' => 'تعديل إداري',
             'referral' => 'مكافأة إحالة',
+            'gift_card' => 'استبدال بطاقة هدايا',
         ];
     }
 

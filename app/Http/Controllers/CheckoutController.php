@@ -58,16 +58,16 @@ class CheckoutController extends Controller
         ];
 
         return view('checkout.index', [
-            'cart'          => $summary['cart'],
-            'notices'       => $notices,
-            'total'         => $summary['subtotal'],
-            'discount'      => $summary['discount'],
-            'couponCode'    => $summary['couponCode'],
-            'finalTotal'    => $summary['total'],
+            'cart' => $summary['cart'],
+            'notices' => $notices,
+            'total' => $summary['subtotal'],
+            'discount' => $summary['discount'],
+            'couponCode' => $summary['couponCode'],
+            'finalTotal' => $summary['total'],
             'shippingZones' => $shippingZones,
-            'loyalty'       => $loyalty,
-            'giftCard'      => $giftCard,
-            'addresses'     => $request->user()->addresses()
+            'loyalty' => $loyalty,
+            'giftCard' => $giftCard,
+            'addresses' => $request->user()->addresses()
                 ->with('shippingZone')
                 ->orderByDesc('is_default')
                 ->orderBy('id')
@@ -80,18 +80,18 @@ class CheckoutController extends Controller
         $usingSavedAddress = $request->filled('address_id');
 
         $rules = [
-            'address_id'   => 'nullable|integer',
+            'address_id' => 'nullable|integer',
             'save_address' => 'nullable|boolean',
-            'label'        => 'nullable|string|max:50',
+            'label' => 'nullable|string|max:50',
             'whatsapp_opt_in' => 'nullable|boolean',
         ];
 
         if (! $usingSavedAddress) {
             $rules += [
-                'name'             => 'required|string|max:255',
-                'phone'            => 'required|string|max:20',
+                'name' => 'required|string|max:255',
+                'phone' => 'required|string|max:20',
                 'shipping_zone_id' => 'required|exists:shipping_zones,id',
-                'address'          => 'required|string|max:1000',
+                'address' => 'required|string|max:1000',
             ];
         }
 
@@ -102,11 +102,11 @@ class CheckoutController extends Controller
             'points_to_redeem.integer' => 'عدد النقاط المستخدمة يجب أن يكون رقماً صحيحاً.',
             'points_to_redeem.min' => 'عدد النقاط المستخدمة لا يمكن أن يكون سالباً.',
         ], [
-            'name'             => 'الاسم الكامل',
-            'phone'            => 'رقم الهاتف',
+            'name' => 'الاسم الكامل',
+            'phone' => 'رقم الهاتف',
             'shipping_zone_id' => 'المحافظة',
-            'address'          => 'العنوان بالتفصيل',
-            'label'            => 'اسم العنوان',
+            'address' => 'العنوان بالتفصيل',
+            'label' => 'اسم العنوان',
             'points_to_redeem' => 'النقاط المستخدمة',
         ]);
 
@@ -130,11 +130,11 @@ class CheckoutController extends Controller
             }
 
             $shippingAddress = [
-                'name'    => $address->recipient_name,
-                'phone'   => $address->phone,
-                'city'    => $address->city ?: $zone->city,
+                'name' => $address->recipient_name,
+                'phone' => $address->phone,
+                'city' => $address->city ?: $zone->city,
                 'address' => $address->address,
-                'label'   => $address->label,
+                'label' => $address->label,
             ];
         } else {
             $zone = ShippingZone::where('id', $request->shipping_zone_id)
@@ -142,9 +142,9 @@ class CheckoutController extends Controller
                 ->firstOrFail();
 
             $shippingAddress = [
-                'name'    => $request->name,
-                'phone'   => $request->phone,
-                'city'    => $zone->city,
+                'name' => $request->name,
+                'phone' => $request->phone,
+                'city' => $zone->city,
                 'address' => $request->address,
             ];
         }
@@ -173,7 +173,7 @@ class CheckoutController extends Controller
         $giftCardCode = GiftCard::normalizeCode(is_string($giftCardInput) ? $giftCardInput : null);
 
         try {
-            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty, $referrals, $giftCards, $giftCardCode) {
+            $order = DB::transaction(function () use ($request, $summary, $zone, $shippingCost, $shippingAddress, $shouldSaveAddress, $whatsappOptIn, $loyalty, $giftCards, $giftCardCode) {
                 $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
 
                 $cartItems = $summary['cart'];
@@ -266,7 +266,7 @@ class CheckoutController extends Controller
 
                     if ($requestedPoints < $minRedeem) {
                         throw ValidationException::withMessages([
-                            'points_to_redeem' => 'الحد الأدنى لاستخدام النقاط هو ' . number_format($minRedeem) . ' نقطة.',
+                            'points_to_redeem' => 'الحد الأدنى لاستخدام النقاط هو '.number_format($minRedeem).' نقطة.',
                         ]);
                     }
 
@@ -274,7 +274,7 @@ class CheckoutController extends Controller
 
                     if ($requestedPoints > $currentBalance) {
                         throw ValidationException::withMessages([
-                            'points_to_redeem' => 'رصيدك الحالي ' . number_format($currentBalance) . ' نقطة لا يكفي لاستخدام ' . number_format($requestedPoints) . ' نقطة.',
+                            'points_to_redeem' => 'رصيدك الحالي '.number_format($currentBalance).' نقطة لا يكفي لاستخدام '.number_format($requestedPoints).' نقطة.',
                         ]);
                     }
 
@@ -284,7 +284,7 @@ class CheckoutController extends Controller
 
                     if ($requestedPoints > $maxByPercent) {
                         throw ValidationException::withMessages([
-                            'points_to_redeem' => 'يمكنك استخدام ' . number_format(max(0, $maxByPercent)) . ' نقطة كحد أقصى في هذا الطلب (بما لا يتجاوز ' . (int) $loyaltySetting->max_redeem_percent . '% من قيمته).',
+                            'points_to_redeem' => 'يمكنك استخدام '.number_format(max(0, $maxByPercent)).' نقطة كحد أقصى في هذا الطلب (بما لا يتجاوز '.(int) $loyaltySetting->max_redeem_percent.'% من قيمته).',
                         ]);
                     }
 
@@ -336,21 +336,21 @@ class CheckoutController extends Controller
                 }
 
                 $order = Order::create([
-                    'user_id'          => $user->id,
-                    'order_number'     => 'ORD-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
-                    'total'            => $grandTotal,
-                    'shipping_cost'    => $shippingCost,
-                    'status'           => 'pending',
+                    'user_id' => $user->id,
+                    'order_number' => 'ORD-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
+                    'total' => $grandTotal,
+                    'shipping_cost' => $shippingCost,
+                    'status' => 'pending',
                     'shipping_address' => $shippingAddress,
-                    'payment_method'   => 'Cash on Delivery',
-                    'coupon_code'      => $summary['couponCode'],
-                    'gift_card_id'     => $giftCard?->id,
-                    'gift_card_code'   => $giftCard?->code,
+                    'payment_method' => 'Cash on Delivery',
+                    'coupon_code' => $summary['couponCode'],
+                    'gift_card_id' => $giftCard?->id,
+                    'gift_card_code' => $giftCard?->code,
                     'gift_card_discount' => $giftCardDiscount,
-                    'whatsapp_opt_in'  => $whatsappOptIn,
-                    'points_earned'    => $earnedPoints,
-                    'points_redeemed'  => $requestedPoints,
-                    'points_discount'  => $pointsDiscount,
+                    'whatsapp_opt_in' => $whatsappOptIn,
+                    'points_earned' => $earnedPoints,
+                    'points_redeemed' => $requestedPoints,
+                    'points_discount' => $pointsDiscount,
                 ]);
 
                 $order->recordStatusEvent('pending', 'تم استلام الطلب');
@@ -360,13 +360,13 @@ class CheckoutController extends Controller
 
                     if ($owner->addresses()->count() < 10) {
                         $owner->addresses()->create([
-                            'label'            => filled($request->label) ? trim($request->label) : null,
-                            'recipient_name'   => $request->name,
-                            'phone'            => $request->phone,
+                            'label' => filled($request->label) ? trim($request->label) : null,
+                            'recipient_name' => $request->name,
+                            'phone' => $request->phone,
                             'shipping_zone_id' => $zone->id,
-                            'city'             => $zone->city,
-                            'address'          => $request->address,
-                            'is_default'       => ! $owner->addresses()->exists(),
+                            'city' => $zone->city,
+                            'address' => $request->address,
+                            'is_default' => ! $owner->addresses()->exists(),
                         ]);
                     }
                 }
@@ -378,12 +378,12 @@ class CheckoutController extends Controller
                         : null;
 
                     OrderItem::create([
-                        'order_id'      => $order->id,
-                        'product_id'    => $product->id,
-                        'variant_id'    => $variant?->id,
+                        'order_id' => $order->id,
+                        'product_id' => $product->id,
+                        'variant_id' => $variant?->id,
                         'variant_label' => $variant?->label,
-                        'quantity'      => $details['quantity'],
-                        'price'         => $details['price'],
+                        'quantity' => $details['quantity'],
+                        'price' => $details['price'],
                     ]);
 
                     if ($variant) {
@@ -397,10 +397,7 @@ class CheckoutController extends Controller
                     }
                 }
 
-                $loyalty->awardOrder($order, $user, $earnedPoints, $requestedPoints, $user->id);
-
-                // مكافأة الإحالة تُمنح للطرفين عند أول طلب للعميل المدعو.
-                $referrals->rewardForOrder($order, $user->id);
+                $loyalty->awardOrder($order, $user, 0, $requestedPoints, $user->id);
 
                 if ($giftCard && $giftCardDiscount > 0) {
                     $giftCards->redeem(
@@ -408,7 +405,7 @@ class CheckoutController extends Controller
                         $giftCardDiscount,
                         $order,
                         $user->id,
-                        'استبدال بطاقة الهدايا في الطلب ' . $order->order_number
+                        'استبدال بطاقة الهدايا في الطلب '.$order->order_number
                     );
                 }
 
@@ -419,7 +416,7 @@ class CheckoutController extends Controller
         } catch (RuntimeException $e) {
             return redirect()->route('cart.index')->with('error', $e->getMessage());
         } catch (\Throwable $e) {
-            Log::error('Checkout failed: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Checkout failed: '.$e->getMessage(), ['exception' => $e]);
 
             return back()->withInput()->with('error', 'حدث خطأ أثناء إتمام الطلب. يرجى المحاولة مرة أخرى.');
         }
