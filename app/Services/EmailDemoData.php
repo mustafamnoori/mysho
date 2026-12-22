@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Mail\ContactMessageMail;
 use App\Mail\GiftCardMail;
 use App\Mail\OrderPlacedMail;
 use App\Mail\OrderStatusChangedMail;
 use App\Mail\PasswordResetMail;
 use App\Mail\WelcomeMail;
+use App\Models\ContactMessage;
 use App\Models\EmailTemplate;
 use App\Models\GiftCard;
 use App\Models\Order;
@@ -83,6 +85,23 @@ class EmailDemoData
         return $card;
     }
 
+    public static function contactMessage(): ContactMessage
+    {
+        $message = new ContactMessage([
+            'name' => 'عميل تجريبي',
+            'email' => 'demo@example.com',
+            'phone' => '07701234567',
+            'subject' => 'استفسار عن طلب',
+            'message' => 'مرحباً، أريد الاستفسار عن حالة طلبي الأخير وموعد توصيله.',
+            'is_read' => false,
+        ]);
+        $message->id = 3001;
+        $message->created_at = now()->subMinutes(20);
+        $message->updated_at = now();
+
+        return $message;
+    }
+
     public static function mailable(string $key): ?Mailable
     {
         if (! isset(EmailTemplate::definitions()[$key])) {
@@ -91,6 +110,10 @@ class EmailDemoData
 
         if ($key === 'welcome') {
             return new WelcomeMail(static::user());
+        }
+
+        if ($key === 'contact_message') {
+            return new ContactMessageMail(static::contactMessage());
         }
 
         if ($key === 'gift_card') {

@@ -3,8 +3,11 @@
 namespace App\Providers;
 
 use App\Mail\PasswordResetMail;
+use App\Models\ContactMessage;
+use App\Models\ContentPage;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\SeoSetting;
 use App\Models\WhatsAppSetting;
 use App\Services\SeoService;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -53,6 +56,18 @@ class AppServiceProvider extends ServiceProvider
             $view->with('seo', $seo);
         });
 
+        // روابط الصفحات الهامة في فوتر المتجر + بيانات التواصل المعروضة فيه.
+        View::composer('layouts.store', function ($view) {
+            $view->with([
+                'footerPages' => ContentPage::query()
+                    ->footer()
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get(),
+                'storeContact' => SeoSetting::current(),
+            ]);
+        });
+
         View::composer('layouts.admin', function ($view) {
             if (array_key_exists('seo', $view->getData()) && is_array($view->getData()['seo'])) {
                 return;
@@ -71,6 +86,7 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with([
                 'adminUnreadOrdersCount' => Order::query()->whereNull('admin_read_at')->count(),
+                'adminUnreadMessagesCount' => ContactMessage::query()->where('is_read', false)->count(),
                 'adminLowStockThreshold' => $threshold,
                 'adminLowStockCount' => (clone $lowStockQuery)->count(),
                 'adminLowStockPreview' => (clone $lowStockQuery)

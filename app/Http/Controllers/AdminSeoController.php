@@ -28,6 +28,11 @@ class AdminSeoController extends Controller
             'og_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:3072',
             'twitter_handle' => 'nullable|string|max:50',
             'google_site_verification' => 'nullable|string|max:255',
+            'contact_phone' => 'nullable|string|max:40',
+            'contact_email' => 'nullable|email|max:150',
+            'social_facebook' => 'nullable|url|max:255',
+            'social_instagram' => 'nullable|url|max:255',
+            'social_tiktok' => 'nullable|url|max:255',
         ], [
             'site_name.required' => 'أدخل اسم المتجر الظاهر في بيانات محركات البحث.',
             'site_name.max' => 'اسم المتجر يجب ألا يتجاوز 100 حرف.',
@@ -40,6 +45,12 @@ class AdminSeoController extends Controller
             'og_image.max' => 'حجم صورة المشاركة يجب ألا يتجاوز 3 ميجابايت.',
             'twitter_handle.max' => 'معرّف تويتر يجب ألا يتجاوز 50 حرفاً.',
             'google_site_verification.max' => 'رمز التحقق من Google يجب ألا يتجاوز 255 حرفاً.',
+            'contact_phone.max' => 'رقم الهاتف يجب ألا يتجاوز 40 حرفاً.',
+            'contact_email.email' => 'يرجى إدخال بريد إلكتروني صحيح للتواصل.',
+            'contact_email.max' => 'بريد التواصل يجب ألا يتجاوز 150 حرفاً.',
+            'social_facebook.url' => 'رابط فيسبوك يجب أن يكون رابطاً صحيحاً يبدأ بـ https://',
+            'social_instagram.url' => 'رابط انستغرام يجب أن يكون رابطاً صحيحاً يبدأ بـ https://',
+            'social_tiktok.url' => 'رابط تيك توك يجب أن يكون رابطاً صحيحاً يبدأ بـ https://',
         ], [
             'allow_indexing' => 'السماح لمحركات البحث بالفهرسة',
             'site_name' => 'اسم المتجر',
@@ -49,6 +60,11 @@ class AdminSeoController extends Controller
             'og_image' => 'صورة المشاركة',
             'twitter_handle' => 'معرّف تويتر',
             'google_site_verification' => 'رمز تحقق Google',
+            'contact_phone' => 'رقم هاتف التواصل',
+            'contact_email' => 'بريد التواصل',
+            'social_facebook' => 'رابط فيسبوك',
+            'social_instagram' => 'رابط انستغرام',
+            'social_tiktok' => 'رابط تيك توك',
         ]);
 
         $setting = SeoSetting::current();
@@ -82,6 +98,11 @@ class AdminSeoController extends Controller
             'og_image' => $newImage,
             'twitter_handle' => $this->nullableString($data['twitter_handle'] ?? null),
             'google_site_verification' => $this->nullableString($data['google_site_verification'] ?? null),
+            'contact_phone' => $this->nullableString($data['contact_phone'] ?? null),
+            'contact_email' => $this->nullableString($data['contact_email'] ?? null),
+            'social_facebook' => $this->nullableString($data['social_facebook'] ?? null),
+            'social_instagram' => $this->nullableString($data['social_instagram'] ?? null),
+            'social_tiktok' => $this->nullableString($data['social_tiktok'] ?? null),
         ])->save();
 
         if ($isNew) {

@@ -106,6 +106,57 @@
                         </div>
                     </div>
 
+                    <div class="rounded-xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-gray-900/30">
+                        <h3 class="mb-1 flex items-center gap-2 text-sm font-extrabold text-gray-900 dark:text-white">
+                            <i class="fa-solid fa-address-book text-sheinPink"></i>
+                            بيانات التواصل والروابط الاجتماعية
+                        </h3>
+                        <p class="mb-4 text-[11px] leading-6 text-gray-500 dark:text-gray-400">
+                            تُستخدم في بطاقة المنظمة (Schema.org) وصفحة «اتصل بنا» وفي فوتر المتجر. جميع الحقول اختيارية.
+                        </p>
+
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
+                                <label for="contact_phone" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">رقم هاتف التواصل</label>
+                                <input id="contact_phone" type="text" name="contact_phone" maxlength="40" dir="ltr"
+                                       value="{{ old('contact_phone', $setting->contact_phone) }}" placeholder="07701234567"
+                                       class="w-full rounded-xl border-2 {{ $errors->has('contact_phone') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 text-sm outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
+                                <x-input-error :messages="$errors->get('contact_phone')" class="mt-2" />
+                            </div>
+                            <div>
+                                <label for="contact_email" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">بريد التواصل (إشعارات الرسائل)</label>
+                                <input id="contact_email" type="email" name="contact_email" maxlength="150" dir="ltr"
+                                       value="{{ old('contact_email', $setting->contact_email) }}" placeholder="support@example.com"
+                                       class="w-full rounded-xl border-2 {{ $errors->has('contact_email') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 text-sm outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
+                                <x-input-error :messages="$errors->get('contact_email')" class="mt-2" />
+                            </div>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <div>
+                                <label for="social_facebook" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">رابط فيسبوك</label>
+                                <input id="social_facebook" type="url" name="social_facebook" maxlength="255" dir="ltr"
+                                       value="{{ old('social_facebook', $setting->social_facebook) }}" placeholder="https://facebook.com/..."
+                                       class="w-full rounded-xl border-2 {{ $errors->has('social_facebook') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 text-sm outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
+                                <x-input-error :messages="$errors->get('social_facebook')" class="mt-2" />
+                            </div>
+                            <div>
+                                <label for="social_instagram" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">رابط انستغرام</label>
+                                <input id="social_instagram" type="url" name="social_instagram" maxlength="255" dir="ltr"
+                                       value="{{ old('social_instagram', $setting->social_instagram) }}" placeholder="https://instagram.com/..."
+                                       class="w-full rounded-xl border-2 {{ $errors->has('social_instagram') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 text-sm outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
+                                <x-input-error :messages="$errors->get('social_instagram')" class="mt-2" />
+                            </div>
+                            <div>
+                                <label for="social_tiktok" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">رابط تيك توك</label>
+                                <input id="social_tiktok" type="url" name="social_tiktok" maxlength="255" dir="ltr"
+                                       value="{{ old('social_tiktok', $setting->social_tiktok) }}" placeholder="https://tiktok.com/@..."
+                                       class="w-full rounded-xl border-2 {{ $errors->has('social_tiktok') ? 'border-red-500' : 'border-transparent' }} bg-sheinLight p-3 text-sm outline-none transition focus:border-sheinPink focus:ring-0 dark:bg-gray-900">
+                                <x-input-error :messages="$errors->get('social_tiktok')" class="mt-2" />
+                            </div>
+                        </div>
+                    </div>
+
                     <div>
                         <label for="og_image" class="mb-2 block text-sm font-bold text-gray-700 dark:text-gray-300">صورة المشاركة الافتراضية (Open Graph)</label>
                         @if(filled($setting->og_image))
@@ -159,7 +210,24 @@
                     <li><i class="fa-solid fa-check ml-1 text-emerald-500"></i> <strong class="text-gray-800 dark:text-gray-200">Product + Offer</strong> في صفحة كل منتج مع السعر والتوفر والصور.</li>
                     <li><i class="fa-solid fa-check ml-1 text-emerald-500"></i> <strong class="text-gray-800 dark:text-gray-200">AggregateRating + Review</strong> عند وجود تقييمات للمنتج.</li>
                     <li><i class="fa-solid fa-check ml-1 text-emerald-500"></i> <strong class="text-gray-800 dark:text-gray-200">BreadcrumbList + CollectionPage</strong> لصفحات المنتجات والتصنيفات.</li>
+                    <li><i class="fa-solid fa-check ml-1 text-emerald-500"></i> <strong class="text-gray-800 dark:text-gray-200">AboutPage / ContactPage / FAQPage / WebPage</strong> لصفحات المحتوى، مع <strong class="text-gray-800 dark:text-gray-200">FAQPage</strong> كاملة لصفحة الأسئلة الشائعة.</li>
+                    <li><i class="fa-solid fa-check ml-1 text-emerald-500"></i> <strong class="text-gray-800 dark:text-gray-200">ContactPoint + sameAs</strong> داخل بيانات المنظمة عند إدخال بيانات التواصل والروابط الاجتماعية.</li>
                 </ul>
+
+                <div class="mt-4 border-t border-gray-100 pt-4 dark:border-gray-700">
+                    <p class="mb-2 text-xs font-bold text-gray-700 dark:text-gray-300">ملفات محركات البحث الديناميكية</p>
+                    <div class="flex flex-wrap gap-2">
+                        <a href="{{ route('sitemap') }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 font-mono text-[11px] font-bold text-gray-700 transition hover:bg-sheinPink hover:text-white dark:bg-gray-700 dark:text-gray-200">
+                            <i class="fa-solid fa-sitemap"></i> /sitemap.xml
+                        </a>
+                        <a href="{{ route('robots') }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 font-mono text-[11px] font-bold text-gray-700 transition hover:bg-sheinPink hover:text-white dark:bg-gray-700 dark:text-gray-200">
+                            <i class="fa-solid fa-robot"></i> /robots.txt
+                        </a>
+                    </div>
+                    <p class="mt-2 text-[11px] leading-6 text-gray-500 dark:text-gray-400">
+                        تتحدث تلقائياً عند إضافة أو تعديل المنتجات والتصنيفات والصفحات، ويُعاد 404 لملف الخريطة عند إيقاف الفهرسة.
+                    </p>
+                </div>
             </div>
         </div>
     </div>

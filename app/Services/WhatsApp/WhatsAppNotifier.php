@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Models\ContactMessage;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Models\WhatsAppSetting;
 use App\Models\WhatsAppTemplate;
 use App\Services\EmailTemplateRenderer;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -119,6 +121,27 @@ class WhatsAppNotifier
         }
 
         return $sent;
+    }
+
+    /**
+     * تنبيه المدير على واتساب عند وصول رسالة جديدة من صفحة «اتصل بنا».
+     */
+    public function adminContactMessage(ContactMessage $message): void
+    {
+        $setting = $this->manager->setting();
+
+        if (! $setting || blank($setting->admin_phone)) {
+            return;
+        }
+
+        $this->send('admin_contact_message', $setting->admin_phone, [
+            'name' => $message->name,
+            'email' => $message->email,
+            'phone' => $message->phone ?: '—',
+            'subject' => $message->subject,
+            'message' => Str::limit((string) $message->message, 700),
+            'store_name' => $this->storeName(),
+        ]);
     }
 
     /**

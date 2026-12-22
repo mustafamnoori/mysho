@@ -62,6 +62,20 @@
             <a href="{{ route('admin.banners.index') }}" class="modern-admin-link {{ request()->routeIs('admin.banners.*') ? 'active' : '' }}">
                 <i class="fa-solid fa-image w-5 text-center"></i> البانرات
             </a>
+            <a href="{{ route('admin.pages.index') }}" class="modern-admin-link {{ request()->routeIs('admin.pages.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-file-lines w-5 text-center"></i> صفحات المحتوى
+            </a>
+            <a href="{{ route('admin.faqs.index') }}" class="modern-admin-link {{ request()->routeIs('admin.faqs.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-circle-question w-5 text-center"></i> الأسئلة الشائعة
+            </a>
+            <a href="{{ route('admin.messages.index') }}" class="modern-admin-link {{ request()->routeIs('admin.messages.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-envelope-open-text w-5 text-center"></i> رسائل التواصل
+                @if(($adminUnreadMessagesCount ?? 0) > 0)
+                    <span class="ms-auto inline-flex items-center gap-1 rounded-full bg-sky-500 px-2 py-0.5 text-[11px] font-extrabold text-white shadow-sm" title="رسائل تواصل غير مقروءة">
+                        {{ $adminUnreadMessagesCount }}
+                    </span>
+                @endif
+            </a>
             <a href="{{ route('admin.coupons.index') }}" class="modern-admin-link {{ request()->routeIs('admin.coupons.*') ? 'active' : '' }}">
                 <i class="fa-solid fa-ticket w-5 text-center"></i> الكوبونات
             </a>
@@ -110,7 +124,7 @@
             <!-- أدوات المستخدم -->
             <div class="flex items-center gap-4">
                 @php
-                    $adminNotificationsTotal = $adminUnreadOrdersCount + $adminLowStockCount;
+                    $adminNotificationsTotal = $adminUnreadOrdersCount + $adminLowStockCount + ($adminUnreadMessagesCount ?? 0);
                 @endphp
 
                 <!-- الإشعارات (طلبات غير مقروءة + مخزون منخفض) -->
@@ -149,6 +163,19 @@
                                             <span class="block text-xs text-gray-500 dark:text-gray-400">اضغط لعرض الطلبات التي لم تُقرأ بعد</span>
                                         </span>
                                         <span class="min-w-[1.5rem] h-6 px-1.5 rounded-full bg-sheinPink text-white text-xs font-extrabold flex items-center justify-center">{{ $adminUnreadOrdersCount }}</span>
+                                    </a>
+                                @endif
+
+                                @if(($adminUnreadMessagesCount ?? 0) > 0)
+                                    <a href="{{ route('admin.messages.index', ['filter' => 'unread']) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                                        <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400 flex items-center justify-center flex-shrink-0">
+                                            <i class="fa-solid fa-envelope-open-text"></i>
+                                        </span>
+                                        <span class="flex-1 min-w-0">
+                                            <span class="block text-sm font-bold text-gray-900 dark:text-white">رسائل تواصل غير مقروءة</span>
+                                            <span class="block text-xs text-gray-500 dark:text-gray-400">اضغط لمراجعة رسائل صفحة اتصل بنا</span>
+                                        </span>
+                                        <span class="min-w-[1.5rem] h-6 px-1.5 rounded-full bg-sky-500 text-white text-xs font-extrabold flex items-center justify-center">{{ $adminUnreadMessagesCount }}</span>
                                     </a>
                                 @endif
 

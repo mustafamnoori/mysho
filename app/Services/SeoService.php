@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\ContentPage;
 use App\Models\Product;
 use App\Models\SeoSetting;
 use Illuminate\Http\Request;
@@ -306,6 +307,85 @@ class SeoService
     }
 
     /**
+     * بيانات SEO وSchema لصفحات المحتوى (من نحن، اتصل بنا، الأسئلة الشائعة، السياسات...).
+     *
+     * @param  Collection<int, \App\Models\Faq>|null  $faqs
+     * @return array<string, mixed>
+     */
+    public function forPage(ContentPage $page, ?Collection $faqs = null): array
+    {
+        $settings = $this->settings();
+        $siteName = $this->siteName($settings);
+        $canonical = route('pages.show', $page->slug);
+
+        $metaTitle = trim((string) ($page->meta_title ?? ''));
+        $title = $metaTitle !== '' ? $metaTitle : ($page->title . ' | ' . $siteName);
+
+        $metaDescription = trim((string) ($page->meta_description ?? ''));
+        $description = $metaDescription !== ''
+            ? $metaDescription
+            : ($page->excerpt(160) ?: $page->title . ' | ' . $siteName);
+
+        $keywords = implode(', ', array_filter([$page->title, $settings->site_keywords]));
+
+        $schemaType = match ($page->slug) {
+            'about' => 'AboutPage',
+            'contact' => 'ContactPage',
+            'faq' => 'FAQPage',
+            default => 'WebPage',
+        };
+
+        $mainEntity = null;
+
+        if ($page->slug === 'faq' && $faqs !== null && $faqs->isNotEmpty()) {
+            $mainEntity = $faqs->values()->map(function ($faq) {
+                return [
+                    '@type' => 'Question',
+                    'name' => trim((string) $faq->question),
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => trim(strip_tags((string) $faq->answer)),
+                    ],
+                ];
+            })->all();
+        }
+
+        $pageSchema = $this->clean([
+            '@type' => $schemaType,
+            '@id' => $canonical . '#webpage',
+            'name' => $page->title,
+            'description' => $description,
+            'url' => $canonical,
+            'inLanguage' => 'ar-IQ',
+            'isPartOf' => ['@id' => url('/') . '#website'],
+            'publisher' => ['@id' => url('/') . '#organization'],
+            'mainEntity' => $mainEntity,
+        ]);
+
+        $breadcrumbs = [
+            ['name' => 'الرئيسية', 'url' => route('products.index')],
+            ['name' => $page->title, 'url' => $canonical],
+        ];
+
+        $jsonLd = [
+            $this->organizationSchema($settings),
+            $this->websiteSchema($settings),
+            $pageSchema,
+            $this->breadcrumbSchema($canonical . '#breadcrumb', $breadcrumbs),
+        ];
+
+        return $this->build(
+            title: $title,
+            description: $description,
+            keywords: $keywords,
+            canonical: $canonical,
+            robots: $this->robots($settings, true),
+            images: [$this->settingImage($settings)],
+            jsonLd: $jsonLd,
+        );
+    }
+
+    /**
      * @param  array<int, string|null>  $images
      * @param  array<int, array<string, mixed>>  $jsonLd
      * @param  array<string, mixed>|null  $productMeta
@@ -454,7 +534,21 @@ class SeoService
         $siteName = $this->siteName($settings);
         $image = $this->settingImage($settings);
         $handle = trim((string) ($settings->twitter_handle ?? ''));
-        $sameAs = $handle !== '' ? ['https://twitter.com/' . ltrim($handle, '@')] : null;
+        $sameAs = array_values(array_filter([
+            $handle !== '' ? 'https://twitter.com/' . ltrim($handle, '@') : null,
+            trim((string) ($settings->social_facebook ?? '')) ?: null,
+            trim((string) ($settings->social_instagram ?? '')) ?: null,
+            trim((string) ($settings->social_tiktok ?? '')) ?: null,
+        ]));
+        $phone = trim((string) ($settings->contact_phone ?? ''));
+        $email = trim((string) ($settings->contact_email ?? ''));
+        $contactPoint = ($phone !== '' || $email !== '') ? [[
+            '@type' => 'ContactPoint',
+            'contactType' => 'customer service',
+            'telephone' => $phone !== '' ? $phone : null,
+            'email' => $email !== '' ? $email : null,
+            'availableLanguage' => ['Arabic'],
+        ]] : null;
 
         return $this->clean([
             '@type' => 'OnlineStore',
@@ -467,7 +561,8 @@ class SeoService
             'currenciesAccepted' => 'IQD',
             'paymentAccepted' => 'الدفع عند الاستلام',
             'areaServed' => ['@type' => 'Country', 'name' => 'العراق'],
-            'sameAs' => $sameAs,
+            'sameAs' => $sameAs !== [] ? $sameAs : null,
+            'contactPoint' => $contactPoint,
         ]);
     }
 

@@ -49,6 +49,14 @@ class WhatsAppDemoData
                 'threshold' => '5',
                 'store_name' => $store,
             ],
+            'admin_contact_message' => [
+                'name' => 'عميل تجريبي',
+                'email' => 'demo@example.com',
+                'phone' => '07701234567',
+                'subject' => 'استفسار عن طلب',
+                'message' => 'مرحباً، أريد الاستفسار عن حالة طلبي الأخير وموعد توصيله.',
+                'store_name' => $store,
+            ],
         ];
 
         return $variables[$key] ?? ['store_name' => $store];

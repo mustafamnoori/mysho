@@ -180,6 +180,24 @@ class EmailTemplate extends Model
                     'is_enabled' => true,
                 ],
             ],
+
+            'contact_message' => [
+                'label' => 'رسالة تواصل جديدة (للإدارة)',
+                'group' => 'تنبيهات الإدارة',
+                'can_disable' => true,
+                'placeholders' => ['name', 'email', 'phone', 'subject', 'message', 'store_name'],
+                'defaults' => [
+                    'subject' => 'رسالة تواصل جديدة: {{subject}} | {{store_name}}',
+                    'heading' => 'وصلت رسالة تواصل جديدة 📩',
+                    'intro' => 'أرسل {{name}} رسالة جديدة عبر صفحة «اتصل بنا»، وفيما يلي تفاصيلها:',
+                    'body' => "الاسم: {{name}}\nالبريد الإلكتروني: {{email}}\nرقم الهاتف: {{phone}}\nالموضوع: {{subject}}\n\nنص الرسالة:\n{{message}}",
+                    'cta_label' => 'عرض الرسالة في لوحة الإدارة',
+                    'footer_note' => 'يمكنك الرد على العميل مباشرة بالضغط على «رد» في برنامج البريد.',
+                    'show_items' => false,
+                    'show_address' => false,
+                    'is_enabled' => true,
+                ],
+            ],
         ];
     }
 

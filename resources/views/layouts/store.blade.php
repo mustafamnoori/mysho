@@ -152,9 +152,12 @@
 
     <div>
         <div data-auth-backdrop hidden class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80]"></div>
+        @php
+            $isContactFormError = old('contact_form') === '1' && $errors->any();
+        @endphp
         <div data-auth-modal
-             data-auth-initial-tab="{{ $errors->has('name') || $errors->has('password_confirmation') || old('name') !== null ? 'register' : 'login' }}"
-             {{ auth()->guest() && $errors->hasAny(['email', 'password', 'name', 'password_confirmation']) ? '' : 'hidden' }}
+             data-auth-initial-tab="{{ ! $isContactFormError && ($errors->has('name') || $errors->has('password_confirmation') || old('name') !== null) ? 'register' : 'login' }}"
+             {{ auth()->guest() && ! $isContactFormError && $errors->hasAny(['email', 'password', 'name', 'password_confirmation']) ? '' : 'hidden' }}
              class="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
             <div class="bg-white dark:bg-sheinDark w-full max-w-md rounded-2xl shadow-2xl pointer-events-auto overflow-hidden border border-gray-100 dark:border-gray-800">
                 <div class="flex justify-end p-4 pb-0">
@@ -230,8 +233,83 @@
         @yield('content')
     </main>
 
-    <footer class="bg-sheinLight dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 text-center p-6 mt-auto">
-        <p class="text-gray-500 text-sm">&copy; {{ date('Y') }} متجري. جميع الحقوق محفوظة.</p>
+    <footer class="mt-auto border-t border-gray-200 bg-sheinLight dark:border-gray-700 dark:bg-gray-800">
+        @php
+            $footerContact = $storeContact ?? null;
+            $footerPhone = trim((string) ($footerContact?->contact_phone ?? ''));
+            $footerEmail = trim((string) ($footerContact?->contact_email ?? ''));
+            $footerSocials = array_filter([
+                ['label' => 'فيسبوك', 'url' => trim((string) ($footerContact?->social_facebook ?? '')), 'icon' => 'fa-facebook-f'],
+                ['label' => 'انستغرام', 'url' => trim((string) ($footerContact?->social_instagram ?? '')), 'icon' => 'fa-instagram'],
+                ['label' => 'تيك توك', 'url' => trim((string) ($footerContact?->social_tiktok ?? '')), 'icon' => 'fa-tiktok'],
+            ], fn ($item) => \Illuminate\Support\Str::startsWith($item['url'], ['http://', 'https://']));
+            $footerPageItems = $footerPages ?? collect();
+        @endphp
+
+        <div class="container mx-auto px-4 py-10">
+            <div class="grid grid-cols-1 gap-8 md:grid-cols-3">
+                <div>
+                    <a href="{{ route('products.index') }}" class="text-2xl font-extrabold tracking-widest text-black dark:text-white">متجري</a>
+                    <p class="mt-3 max-w-sm text-sm leading-7 text-gray-500 dark:text-gray-400">
+                        {{ $footerContact?->site_description ?: 'تسوق أحدث المنتجات بأسعار مناسبة مع توصيل سريع لجميع المحافظات.' }}
+                    </p>
+                    @if (! empty($footerSocials))
+                        <div class="mt-4 flex flex-wrap items-center gap-2">
+                            @foreach ($footerSocials as $social)
+                                <a href="{{ $social['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ $social['label'] }}"
+                                   class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-gray-600 shadow-sm transition hover:bg-sheinPink hover:text-white dark:bg-gray-700 dark:text-gray-300">
+                                    <i class="fa-brands {{ $social['icon'] }}"></i>
+                                </a>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-extrabold text-gray-900 dark:text-white">روابط مهمة</h3>
+                    <ul class="mt-4 grid grid-cols-1 gap-2 text-sm text-gray-500 dark:text-gray-400 sm:grid-cols-2">
+                        @forelse ($footerPageItems as $footerPage)
+                            <li>
+                                <a href="{{ route('pages.show', $footerPage->slug) }}" class="transition hover:text-sheinPink {{ request()->routeIs('pages.show') && request()->route('slug') === $footerPage->slug ? 'font-bold text-sheinPink' : '' }}">
+                                    {{ $footerPage->title }}
+                                </a>
+                            </li>
+                        @empty
+                            <li class="text-xs text-gray-400">لا توجد صفحات منشورة حالياً.</li>
+                        @endforelse
+                    </ul>
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-extrabold text-gray-900 dark:text-white">تواصل معنا</h3>
+                    <ul class="mt-4 space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                        @if ($footerPhone !== '')
+                            <li>
+                                <a href="tel:{{ preg_replace('/[^0-9+]/', '', $footerPhone) }}" class="inline-flex items-center gap-2 transition hover:text-sheinPink" dir="ltr">
+                                    <i class="fa-solid fa-phone text-sheinPink"></i> {{ $footerPhone }}
+                                </a>
+                            </li>
+                        @endif
+                        @if ($footerEmail !== '')
+                            <li>
+                                <a href="mailto:{{ $footerEmail }}" class="inline-flex items-center gap-2 transition hover:text-sheinPink" dir="ltr">
+                                    <i class="fa-solid fa-envelope text-sheinPink"></i> {{ $footerEmail }}
+                                </a>
+                            </li>
+                        @endif
+                        <li>
+                            <a href="{{ route('pages.show', 'contact') }}" class="inline-flex items-center gap-2 transition hover:text-sheinPink">
+                                <i class="fa-solid fa-headset text-sheinPink"></i> صفحة اتصل بنا
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-8 border-t border-gray-200 pt-6 text-center dark:border-gray-700">
+                <p class="text-xs text-gray-500 dark:text-gray-400">&copy; {{ date('Y') }} متجري. جميع الحقوق محفوظة.</p>
+            </div>
+        </div>
     </footer>
 
     <x-flash-messages />

@@ -17,6 +17,11 @@ class SeoSetting extends Model
         'og_image',
         'twitter_handle',
         'google_site_verification',
+        'contact_phone',
+        'contact_email',
+        'social_facebook',
+        'social_instagram',
+        'social_tiktok',
     ];
 
     protected $casts = [
@@ -39,6 +44,11 @@ class SeoSetting extends Model
             'og_image' => null,
             'twitter_handle' => null,
             'google_site_verification' => null,
+            'contact_phone' => null,
+            'contact_email' => null,
+            'social_facebook' => null,
+            'social_instagram' => null,
+            'social_tiktok' => null,
         ];
     }
 

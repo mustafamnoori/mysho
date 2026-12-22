@@ -134,6 +134,70 @@
     .modern-admin-link.active {
         @apply bg-sheinPink text-white shadow-lg shadow-red-500/20 hover:bg-sheinPink hover:text-white;
     }
+
+    /* تنسيق محتوى صفحات الثقة المحوّل من Markdown */
+    .content-markdown {
+        overflow-wrap: anywhere;
+        overflow-x: auto;
+    }
+
+    .content-markdown h1,
+    .content-markdown h2,
+    .content-markdown h3 {
+        @apply font-extrabold text-gray-900 dark:text-white;
+    }
+
+    .content-markdown h2 {
+        @apply mb-3 mt-8 text-xl;
+    }
+
+    .content-markdown h3 {
+        @apply mb-2 mt-6 text-lg;
+    }
+
+    .content-markdown p {
+        @apply mb-4;
+    }
+
+    .content-markdown ul {
+        @apply mb-4 list-disc space-y-2 pr-6;
+    }
+
+    .content-markdown ol {
+        @apply mb-4 list-decimal space-y-2 pr-6;
+    }
+
+    .content-markdown a {
+        @apply font-bold text-sheinPink hover:underline;
+    }
+
+    .content-markdown strong {
+        @apply font-extrabold text-gray-900 dark:text-white;
+    }
+
+    .content-markdown blockquote {
+        @apply my-5 rounded-xl border-r-4 border-sheinPink bg-pink-50/60 px-4 py-3 text-gray-700 dark:bg-pink-900/10 dark:text-gray-300;
+    }
+
+    .content-markdown table {
+        @apply my-5 w-full border-collapse overflow-hidden rounded-xl text-sm;
+    }
+
+    .content-markdown th {
+        @apply bg-sheinLight p-3 text-right font-extrabold text-gray-900 dark:bg-gray-900 dark:text-white;
+    }
+
+    .content-markdown td {
+        @apply border-t border-gray-100 p-3 dark:border-gray-700;
+    }
+
+    .content-markdown code {
+        @apply rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs dark:bg-gray-900;
+    }
+
+    .content-markdown hr {
+        @apply my-6 border-gray-100 dark:border-gray-700;
+    }
 }
 
 @media (max-width: 767px) {

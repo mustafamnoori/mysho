@@ -114,6 +114,23 @@ class WhatsAppTemplate extends Model
                     'is_enabled' => true,
                 ],
             ],
+
+            'admin_contact_message' => [
+                'label' => 'تنبيه رسالة تواصل جديدة (للمدير)',
+                'group' => 'تنبيهات الإدارة',
+                'audience' => 'admin',
+                'can_disable' => true,
+                'template_name' => 'admin_contact_message',
+                'placeholders' => ['name', 'email', 'phone', 'subject', 'message', 'store_name'],
+                'params' => ['name', 'subject'],
+                'defaults' => [
+                    'template_name' => 'admin_contact_message',
+                    'language' => 'ar',
+                    'body' => "📩 رسالة تواصل جديدة\nمن: {{name}}\nالموضوع: {{subject}}\nالبريد: {{email}}\nالهاتف: {{phone}}\nالرسالة:\n{{message}}",
+                    'params' => ['name', 'subject'],
+                    'is_enabled' => true,
+                ],
+            ],
         ];
     }
 

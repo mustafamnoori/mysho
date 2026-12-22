@@ -2,13 +2,17 @@
 
 namespace App\Services;
 
+use App\Mail\ContactMessageMail;
 use App\Mail\GiftCardMail;
 use App\Mail\OrderPlacedMail;
 use App\Mail\OrderStatusChangedMail;
 use App\Mail\WelcomeMail;
+use App\Models\ContactMessage;
 use App\Models\EmailTemplate;
 use App\Models\GiftCard;
+use App\Models\MailSetting;
 use App\Models\Order;
+use App\Models\SeoSetting;
 use App\Models\User;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Log;
@@ -70,6 +74,47 @@ class StoreMailer
             'order-status',
             ['order_id' => $order->id, 'status' => $order->status],
         );
+    }
+
+    /**
+     * إشعار الإدارة برسالة تواصل جديدة واردة من صفحة «اتصل بنا».
+     */
+    public function contactMessage(ContactMessage $message): void
+    {
+        if (EmailTemplate::for('contact_message')?->is_enabled === false) {
+            return;
+        }
+
+        $this->send(
+            $this->adminNotificationEmail(),
+            new ContactMessageMail($message),
+            'contact-message',
+            ['contact_message_id' => $message->id],
+        );
+    }
+
+    /**
+     * بريد استقبال إشعارات الإدارة: بريد التواصل في إعدادات SEO ثم بريد الدعم ثم بريد المرسل.
+     */
+    private function adminNotificationEmail(): ?string
+    {
+        $branding = MailSetting::branding();
+        $candidates = [
+            SeoSetting::current()->contact_email,
+            $branding['support_email'] ?? null,
+            $branding['from_address'] ?? null,
+            config('mail.from.address'),
+        ];
+
+        foreach ($candidates as $candidate) {
+            $email = trim((string) $candidate);
+
+            if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return $email;
+            }
+        }
+
+        return null;
     }
 
     /**
