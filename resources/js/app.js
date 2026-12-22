@@ -766,10 +766,90 @@ if (pointsWidget) {
 })();
 
 /* --------------------------------------------------------------------------
-   لوحة الإدارة: نموذج الموظف (تغيير الدور وتحديد الصلاحيات الافتراضية)
+   لوحة الإدارة: محرر الصلاحيات المفصل (الأدوار والموظفون)
    -------------------------------------------------------------------------- */
 
 (() => {
+    const syncEditor = (editor) => {
+        if (! editor) {
+            return;
+        }
+
+        const checkboxes = Array.from(editor.querySelectorAll('[data-permission-checkbox]'));
+        const groups = Array.from(editor.querySelectorAll('[data-permission-group]'));
+        const scope = editor.closest('[data-staff-permissions]') || editor.closest('form') || document;
+        const countEl = scope.querySelector('[data-permissions-count]');
+        const enabled = checkboxes.filter((checkbox) => ! checkbox.disabled);
+        const checkedCount = enabled.filter((checkbox) => checkbox.checked).length;
+
+        if (countEl) {
+            countEl.textContent = String(checkedCount);
+        }
+
+        groups.forEach((group) => {
+            const boxes = Array.from(group.querySelectorAll('[data-permission-checkbox]'));
+            const checked = boxes.filter((checkbox) => checkbox.checked).length;
+            const toggle = group.querySelector('[data-group-toggle]');
+            const counter = group.querySelector('[data-group-checked]');
+
+            if (counter) {
+                counter.textContent = String(checked);
+            }
+
+            if (toggle) {
+                toggle.checked = boxes.length > 0 && checked === boxes.length;
+                toggle.indeterminate = checked > 0 && checked < boxes.length;
+                toggle.disabled = boxes.every((checkbox) => checkbox.disabled);
+            }
+        });
+    };
+
+    const editors = Array.from(document.querySelectorAll('[data-permissions-editor]'));
+
+    editors.forEach((editor) => {
+        const scope = editor.closest('[data-staff-permissions]') || editor.closest('form') || document;
+        const setAll = (checked) => {
+            editor.querySelectorAll('[data-permission-checkbox]').forEach((checkbox) => {
+                if (! checkbox.disabled) {
+                    checkbox.checked = checked;
+                }
+            });
+            syncEditor(editor);
+        };
+
+        editor.addEventListener('change', (event) => {
+            const target = event.target;
+
+            if (target instanceof HTMLInputElement && target.matches('[data-group-toggle]')) {
+                const group = target.closest('[data-permission-group]');
+
+                if (group) {
+                    group.querySelectorAll('[data-permission-checkbox]').forEach((checkbox) => {
+                        if (! checkbox.disabled) {
+                            checkbox.checked = target.checked;
+                        }
+                    });
+                }
+            }
+
+            syncEditor(editor);
+        });
+
+        const selectAll = scope.querySelector('[data-select-all-permissions]');
+        const clearAll = scope.querySelector('[data-clear-all-permissions]');
+
+        if (selectAll) {
+            selectAll.addEventListener('click', () => setAll(true));
+        }
+
+        if (clearAll) {
+            clearAll.addEventListener('click', () => setAll(false));
+        }
+
+        editor._syncPermissions = () => syncEditor(editor);
+        syncEditor(editor);
+    });
+
     const form = document.querySelector('[data-staff-form]');
 
     if (! form) {
@@ -777,14 +857,18 @@ if (pointsWidget) {
     }
 
     const roleSelect = form.querySelector('[data-staff-role]');
-    const permissionsBox = form.querySelector('[data-staff-permissions]');
-    const adminNote = form.querySelector('[data-staff-admin-note]');
-    const checkboxes = Array.from(form.querySelectorAll('[data-permission-checkbox]'));
-    const descriptions = Array.from(form.querySelectorAll('[data-role-description]'));
 
     if (! roleSelect) {
         return;
     }
+
+    const permissionsBox = form.querySelector('[data-staff-permissions]');
+    const adminNote = form.querySelector('[data-staff-admin-note]');
+    const modeBox = form.querySelector('[data-staff-mode-box]');
+    const modeRadios = Array.from(form.querySelectorAll('[data-permission-mode]'));
+    const editor = form.querySelector('[data-permissions-editor]');
+    const checkboxes = Array.from(form.querySelectorAll('[data-permission-checkbox]'));
+    const descriptions = Array.from(form.querySelectorAll('[data-role-description]'));
 
     let defaults = {};
 
@@ -797,29 +881,46 @@ if (pointsWidget) {
     const syncRole = (resetPermissions) => {
         const role = roleSelect.value;
         const isAdmin = role === 'admin';
+        const selectedMode = modeRadios.find((radio) => radio.checked);
+        const useCustom = ! isAdmin && selectedMode && selectedMode.value === 'custom';
 
-        if (permissionsBox) {
-            permissionsBox.hidden = isAdmin;
+        if (modeBox) {
+            modeBox.hidden = isAdmin;
         }
 
         if (adminNote) {
             adminNote.hidden = ! isAdmin;
         }
 
+        if (permissionsBox) {
+            permissionsBox.hidden = ! useCustom;
+        }
+
         descriptions.forEach((description) => {
             description.hidden = description.dataset.roleDescription !== role;
         });
 
-        if (resetPermissions && ! isAdmin) {
+        if (! isAdmin && resetPermissions) {
             const allowed = new Set(Array.isArray(defaults[role]) ? defaults[role] : []);
 
             checkboxes.forEach((checkbox) => {
                 checkbox.checked = allowed.has(checkbox.value);
             });
         }
+
+        if (editor) {
+            editor.querySelectorAll('[data-permission-checkbox], [data-group-toggle]').forEach((checkbox) => {
+                checkbox.disabled = ! useCustom;
+            });
+
+            if (typeof editor._syncPermissions === 'function') {
+                editor._syncPermissions();
+            }
+        }
     };
 
     roleSelect.addEventListener('change', () => syncRole(true));
+    modeRadios.forEach((radio) => radio.addEventListener('change', () => syncRole(false)));
     syncRole(false);
 })();
 

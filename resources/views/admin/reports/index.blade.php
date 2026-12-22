@@ -3,10 +3,19 @@
 @section('title', 'التقارير والتصدير | لوحة التحكم')
 
 @section('content')
+    @php
+        $canExportReports = auth()->user()->hasPermission('reports.export');
+    @endphp
     <div class="mb-8">
         <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">التقارير والتصدير</h1>
         <p class="text-gray-500 dark:text-gray-400 mt-2">صدّر تقارير الطلبات والمنتجات إلى ملفات Excel (xlsx) أو PDF عربية جاهزة للطباعة.</p>
     </div>
+
+    @if(! $canExportReports)
+        <div class="mb-6 rounded-2xl border border-amber-100 bg-amber-50/70 p-4 text-sm font-bold leading-6 text-amber-800 dark:border-amber-900/30 dark:bg-amber-900/10 dark:text-amber-300">
+            <i class="fa-solid fa-lock ml-1"></i> يمكنك الاطلاع على ملخص التقارير، لكن تصدير الملفات يتطلب صلاحية «تصدير التقارير».
+        </div>
+    @endif
 
     <!-- بطاقات الملخص -->
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
@@ -78,6 +87,7 @@
                 @endforeach
             </div>
 
+            @if($canExportReports)
             <form action="{{ route('admin.reports.orders.export', 'xlsx') }}" method="GET" class="space-y-3">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
@@ -113,6 +123,7 @@
                     </button>
                 </div>
             </form>
+            @endif
         </div>
 
         <!-- تقرير المنتجات -->
@@ -146,6 +157,7 @@
                 </div>
             </dl>
 
+            @if($canExportReports)
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('admin.reports.products.export', 'xlsx') }}"
                    class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700">
@@ -156,6 +168,7 @@
                     <i class="fa-solid fa-file-pdf"></i> تصدير PDF
                 </a>
             </div>
+            @endif
         </div>
     </div>
 @endsection

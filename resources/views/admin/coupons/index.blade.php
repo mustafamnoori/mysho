@@ -8,9 +8,11 @@
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">كوبونات الخصم</h1>
             <p class="mt-2 text-gray-500 dark:text-gray-400">أدر الكوبونات المتقدمة: نسب ومبالغ ثابتة وشحن مجاني، مع نطاق منتجات وتصنيفات وحدود استخدام.</p>
         </div>
-        <a href="{{ route('admin.coupons.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
-            <i class="fa-solid fa-plus"></i> إضافة كوبون
-        </a>
+        @if(auth()->user()->hasPermission('coupons.create'))
+            <a href="{{ route('admin.coupons.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
+                <i class="fa-solid fa-plus"></i> إضافة كوبون
+            </a>
+        @endif
     </div>
 
     <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -144,24 +146,28 @@
                                     <a href="{{ route('admin.coupons.show', $coupon) }}" class="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 transition hover:bg-sky-100 dark:bg-sky-900/30 dark:text-sky-300" title="سجل الاستخدامات">
                                         <i class="fa-solid fa-list"></i> السجل
                                     </a>
-                                    <a href="{{ route('admin.coupons.edit', $coupon) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200" title="تعديل">
-                                        <i class="fa-solid fa-pen"></i> تعديل
-                                    </a>
-                                    <form action="{{ route('admin.coupons.toggle', $coupon) }}" method="POST" class="inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $coupon->is_active ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300' }}" title="{{ $coupon->is_active ? 'تعطيل' : 'تفعيل' }}">
-                                            <i class="fa-solid {{ $coupon->is_active ? 'fa-pause' : 'fa-play' }}"></i>
-                                            {{ $coupon->is_active ? 'تعطيل' : 'تفعيل' }}
-                                        </button>
-                                    </form>
-                                    <form action="{{ route('admin.coupons.destroy', $coupon) }}" method="POST" class="inline" data-confirm="سيتم حذف الكوبون نهائياً. متابعة؟">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400" title="حذف">
-                                            <i class="fa-solid fa-trash-can"></i>
-                                        </button>
-                                    </form>
+                                    @if(auth()->user()->hasPermission('coupons.edit'))
+                                        <a href="{{ route('admin.coupons.edit', $coupon) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200" title="تعديل">
+                                            <i class="fa-solid fa-pen"></i> تعديل
+                                        </a>
+                                        <form action="{{ route('admin.coupons.toggle', $coupon) }}" method="POST" class="inline">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $coupon->is_active ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300' }}" title="{{ $coupon->is_active ? 'تعطيل' : 'تفعيل' }}">
+                                                <i class="fa-solid {{ $coupon->is_active ? 'fa-pause' : 'fa-play' }}"></i>
+                                                {{ $coupon->is_active ? 'تعطيل' : 'تفعيل' }}
+                                            </button>
+                                        </form>
+                                    @endif
+                                    @if(auth()->user()->hasPermission('coupons.delete'))
+                                        <form action="{{ route('admin.coupons.destroy', $coupon) }}" method="POST" class="inline" data-confirm="سيتم حذف الكوبون نهائياً. متابعة؟">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400" title="حذف">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

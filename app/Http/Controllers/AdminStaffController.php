@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Role;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
@@ -15,10 +16,10 @@ class AdminStaffController extends Controller
     {
         $search = trim((string) $request->q);
         $roleFilter = (string) $request->role;
-        $staffRoles = config('permissions.staff_roles', []);
+        $staffRoles = Role::options();
 
         $query = User::query()
-            ->whereIn('role', $staffRoles)
+            ->whereIn('role', array_keys($staffRoles))
             ->withCount('orders');
 
         if ($search !== '') {
@@ -31,7 +32,7 @@ class AdminStaffController extends Controller
             });
         }
 
-        if ($roleFilter !== '' && in_array($roleFilter, $staffRoles, true)) {
+        if ($roleFilter !== '' && array_key_exists($roleFilter, $staffRoles)) {
             $query->where('role', $roleFilter);
         }
 
@@ -41,7 +42,9 @@ class AdminStaffController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $allStaff = User::query()->whereIn('role', $staffRoles)->get(['role', 'is_active']);
+        $allStaff = User::query()
+            ->whereIn('role', array_keys($staffRoles))
+            ->get(['role', 'is_active']);
 
         $stats = [
             'total' => $allStaff->count(),
@@ -55,12 +58,17 @@ class AdminStaffController extends Controller
 
     public function create()
     {
+        $defaultRole = Role::query()
+            ->where('key', '!=', User::ROLE_ADMIN)
+            ->orderBy('id')
+            ->value('key') ?? User::ROLE_ORDERS;
+
         $member = new User([
-            'role' => User::ROLE_ORDERS,
+            'role' => $defaultRole,
             'is_active' => true,
         ]);
 
-        return view('admin.staff.create', $this->formData($member, (array) config('permissions.roles.' . User::ROLE_ORDERS, [])));
+        return view('admin.staff.create', $this->formData($member, Role::permissionsForKey($defaultRole)));
     }
 
     public function store(Request $request, ActivityLogger $logger)
@@ -95,7 +103,7 @@ class AdminStaffController extends Controller
             ? []
             : ($staff->usesCustomPermissions()
                 ? $staff->effectivePermissions()
-                : (array) config('permissions.roles.' . $staff->role, []));
+                : Role::permissionsForKey((string) $staff->role));
 
         return view('admin.staff.edit', $this->formData($staff, $selected));
     }
@@ -211,7 +219,10 @@ class AdminStaffController extends Controller
 
     private function ensureStaff(User $staff): void
     {
-        if (! in_array($staff->role, config('permissions.staff_roles', []), true)) {
+        $isKnownRole = Role::findForKey((string) $staff->role) !== null
+            || in_array($staff->role, (array) config('permissions.staff_roles', []), true);
+
+        if (! $isKnownRole) {
             abort(404);
         }
     }
@@ -229,15 +240,38 @@ class AdminStaffController extends Controller
      */
     private function formData(User $member, array $selectedPermissions): array
     {
+        $staffRoles = Role::options();
+        $roleDefaults = [];
+        $roleDescriptions = [];
+
+        foreach (array_keys($staffRoles) as $roleKey) {
+            $roleDefaults[$roleKey] = Role::permissionsForKey($roleKey);
+            $roleDescriptions[$roleKey] = Role::query()->where('key', $roleKey)->value('description')
+                ?? config("permissions.role_descriptions.$roleKey")
+                ?? '';
+        }
+
         return [
             'member' => $member,
             'selectedPermissions' => array_values(array_map('strval', $selectedPermissions)),
-            'staffRoles' => config('permissions.staff_roles', []),
+            'staffRoles' => $staffRoles,
+            'roleDescriptions' => $roleDescriptions,
             'permissionGroups' => collect(config('permissions.groups', []))
-                ->reject(fn ($group, $key) => $key === 'administration')
+                ->reject(fn ($group, $key) => in_array($key, ['staff', 'roles'], true))
                 ->all(),
-            'roleDefaults' => config('permissions.roles', []),
+            'roleDefaults' => $roleDefaults,
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function assignablePermissionKeys(): array
+    {
+        return array_values(array_diff(
+            User::allPermissionKeys(),
+            (array) config('permissions.admin_only_permissions', []),
+        ));
     }
 
     /**
@@ -245,8 +279,8 @@ class AdminStaffController extends Controller
      */
     private function validateStaff(Request $request, ?User $staff = null): array
     {
-        $staffRoles = config('permissions.staff_roles', []);
-        $validPermissions = array_values(array_diff(User::allPermissionKeys(), config('permissions.admin_only_permissions', [])));
+        $staffRoles = array_keys(Role::options());
+        $validPermissions = $this->assignablePermissionKeys();
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -261,6 +295,7 @@ class AdminStaffController extends Controller
             'password' => [$staff ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', 'string', Rule::in($staffRoles)],
             'is_active' => ['nullable', 'boolean'],
+            'permission_mode' => ['nullable', 'string', Rule::in(['role', 'custom'])],
             'permissions_submitted' => ['nullable', 'boolean'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string', Rule::in($validPermissions)],
@@ -276,7 +311,8 @@ class AdminStaffController extends Controller
             'password.confirmed' => 'تأكيد كلمة المرور غير مطابق.',
             'role.required' => 'اختر دور الموظف.',
             'role.in' => 'الدور المحدد غير صالح.',
-            'permissions.*.in' => 'إحدى الصلاحيات المحددة غير صالحة.',
+            'permission_mode.in' => 'طريقة تحديد الصلاحيات غير صالحة.',
+            'permissions.*.in' => 'إحدى الصلاحيات المحددة غير صالحة أو محصورة بمدير النظام.',
         ], [
             'name' => 'اسم الموظف',
             'email' => 'البريد الإلكتروني',
@@ -284,6 +320,7 @@ class AdminStaffController extends Controller
             'password' => 'كلمة المرور',
             'role' => 'الدور',
             'is_active' => 'حالة الحساب',
+            'permission_mode' => 'طريقة الصلاحيات',
             'permissions' => 'الصلاحيات',
         ]);
 
@@ -299,8 +336,17 @@ class AdminStaffController extends Controller
             return null;
         }
 
-        if ($request->boolean('permissions_submitted')) {
-            return array_values(array_unique(array_map('strval', (array) $request->input('permissions', []))));
+        $mode = $request->input('permission_mode');
+
+        if ($mode === 'role') {
+            return null;
+        }
+
+        if ($mode === 'custom' || $request->boolean('permissions_submitted')) {
+            $valid = $this->assignablePermissionKeys();
+            $submitted = array_map('strval', (array) $request->input('permissions', []));
+
+            return User::normalizePermissionList(array_values(array_intersect($submitted, $valid)));
         }
 
         if ($existing && $existing->role === $role) {

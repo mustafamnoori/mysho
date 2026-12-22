@@ -14,9 +14,11 @@
             <a href="{{ route('pages.show', 'faq') }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 transition hover:border-sheinPink hover:text-sheinPink dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
                 <i class="fa-solid fa-eye"></i> معاينة الصفحة
             </a>
-            <a href="{{ route('admin.faqs.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
-                <i class="fa-solid fa-plus"></i> سؤال جديد
-            </a>
+            @if(auth()->user()->hasPermission('faqs.create'))
+                <a href="{{ route('admin.faqs.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
+                    <i class="fa-solid fa-plus"></i> سؤال جديد
+                </a>
+            @endif
         </div>
     </div>
 
@@ -53,16 +55,20 @@
                                 <td class="p-4 font-bold text-gray-700 dark:text-gray-300">{{ $faq->sort_order }}</td>
                                 <td class="p-4">
                                     <div class="flex items-center gap-2">
-                                        <a href="{{ route('admin.faqs.edit', $faq) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                                            <i class="fa-solid fa-pen"></i> تعديل
-                                        </a>
-                                        <form action="{{ route('admin.faqs.destroy', $faq) }}" method="POST" data-confirm="سيتم حذف هذا السؤال نهائياً. متابعة؟" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">
-                                                <i class="fa-solid fa-trash"></i> حذف
-                                            </button>
-                                        </form>
+                                        @if(auth()->user()->hasPermission('faqs.edit'))
+                                            <a href="{{ route('admin.faqs.edit', $faq) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
+                                                <i class="fa-solid fa-pen"></i> تعديل
+                                            </a>
+                                        @endif
+                                        @if(auth()->user()->hasPermission('faqs.delete'))
+                                            <form action="{{ route('admin.faqs.destroy', $faq) }}" method="POST" data-confirm="سيتم حذف هذا السؤال نهائياً. متابعة؟" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">
+                                                    <i class="fa-solid fa-trash"></i> حذف
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

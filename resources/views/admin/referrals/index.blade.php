@@ -3,6 +3,9 @@
 @section('title', 'برنامج الإحالة | لوحة التحكم')
 
 @section('content')
+    @php
+        $canManageReferralSettings = auth()->user()->hasPermission('referrals.settings');
+    @endphp
     <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">برنامج الإحالة</h1>
@@ -13,7 +16,7 @@
                 <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
                 {{ $setting->enabled() ? 'برنامج الإحالة مفعّل' : 'برنامج الإحالة متوقف' }}
             </span>
-            @if($setting->exists)
+            @if($setting->exists && $canManageReferralSettings)
                 <form action="{{ route('admin.referrals.settings.reset') }}" method="POST" data-confirm="سيتم حذف الإعدادات المخصصة وإعادة مكافآت الإحالة الافتراضية. هل أنت متأكد؟">
                     @csrf
                     @method('DELETE')
@@ -89,7 +92,12 @@
                     إذا أُلغي ذلك الطلب تُسحب المكافأة من الطرفين، ولا تُعاد إلا بعد تأكيد الدفع أو التسليم مجدداً.
                 </p>
 
-                <form action="{{ route('admin.referrals.settings.update') }}" method="POST" class="space-y-5">
+                @if(! $canManageReferralSettings)
+                    <div class="mb-4 rounded-xl border border-amber-100 bg-amber-50/70 p-4 text-xs font-bold leading-6 text-amber-800 dark:border-amber-900/30 dark:bg-amber-900/10 dark:text-amber-300">
+                        <i class="fa-solid fa-lock ml-1"></i> لا تملك صلاحية تعديل إعدادات برنامج الإحالة، يمكنك الاطلاع على القواعد فقط.
+                    </div>
+                @endif
+                <form action="{{ route('admin.referrals.settings.update') }}" method="POST" class="space-y-5" @if(! $canManageReferralSettings) inert @endif>
                     @csrf
                     @method('PUT')
 
@@ -119,9 +127,11 @@
                         <x-input-error :messages="$errors->get('referred_points')" class="mt-2" />
                     </div>
 
-                    <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
-                        <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
-                    </button>
+                    @if($canManageReferralSettings)
+                        <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
+                            <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
+                        </button>
+                    @endif
                 </form>
             </div>
         </div>

@@ -111,15 +111,19 @@
                 @endif
             @endif
 
-            @if($adminUser->hasAnyPermission(['content.view', 'messages.view', 'seo.view', 'notifications.view']))
+            @if($adminUser->hasAnyPermission(['banners.view', 'pages.view', 'faqs.view', 'messages.view', 'seo.view', 'notifications.view']))
                 <p class="px-3 pb-1 pt-4 text-[11px] font-extrabold text-gray-400 dark:text-gray-500">المحتوى والإعدادات</p>
-                @if($adminUser->hasPermission('content.view'))
+                @if($adminUser->hasPermission('banners.view'))
                     <a href="{{ route('admin.banners.index') }}" class="modern-admin-link {{ request()->routeIs('admin.banners.*') ? 'active' : '' }}">
                         <i class="fa-solid fa-image w-5 text-center"></i> البانرات
                     </a>
+                @endif
+                @if($adminUser->hasPermission('pages.view'))
                     <a href="{{ route('admin.pages.index') }}" class="modern-admin-link {{ request()->routeIs('admin.pages.*') ? 'active' : '' }}">
                         <i class="fa-solid fa-file-lines w-5 text-center"></i> صفحات المحتوى
                     </a>
+                @endif
+                @if($adminUser->hasPermission('faqs.view'))
                     <a href="{{ route('admin.faqs.index') }}" class="modern-admin-link {{ request()->routeIs('admin.faqs.*') ? 'active' : '' }}">
                         <i class="fa-solid fa-circle-question w-5 text-center"></i> الأسئلة الشائعة
                     </a>
@@ -146,11 +150,18 @@
                 @endif
             @endif
 
-            @if($adminUser->hasPermission('staff.view'))
+            @if($adminUser->hasAnyPermission(['staff.view', 'roles.view']))
                 <p class="px-3 pb-1 pt-4 text-[11px] font-extrabold text-gray-400 dark:text-gray-500">إدارة اللوحة</p>
-                <a href="{{ route('admin.staff.index') }}" class="modern-admin-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}">
-                    <i class="fa-solid fa-user-shield w-5 text-center"></i> الموظفون والصلاحيات
-                </a>
+                @if($adminUser->hasPermission('staff.view'))
+                    <a href="{{ route('admin.staff.index') }}" class="modern-admin-link {{ request()->routeIs('admin.staff.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-user-tie w-5 text-center"></i> الموظفون
+                    </a>
+                @endif
+                @if($adminUser->hasPermission('roles.view'))
+                    <a href="{{ route('admin.roles.index') }}" class="modern-admin-link {{ request()->routeIs('admin.roles.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-user-shield w-5 text-center"></i> الأدوار والصلاحيات
+                    </a>
+                @endif
             @endif
         </nav>
 
@@ -208,7 +219,7 @@
                             </div>
                         @else
                             <div class="max-h-96 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
-                                @if($adminUnreadOrdersCount > 0)
+                                @if($adminUnreadOrdersCount > 0 && $adminUser->hasPermission('orders.view'))
                                     <a href="{{ route('admin.orders.index', ['unread' => 1]) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
                                         <span class="w-9 h-9 rounded-xl bg-sheinPink/10 text-sheinPink flex items-center justify-center flex-shrink-0">
                                             <i class="fa-solid fa-bag-shopping"></i>
@@ -221,7 +232,7 @@
                                     </a>
                                 @endif
 
-                                @if(($adminUnreadMessagesCount ?? 0) > 0)
+                                @if(($adminUnreadMessagesCount ?? 0) > 0 && $adminUser->hasPermission('messages.view'))
                                     <a href="{{ route('admin.messages.index', ['filter' => 'unread']) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
                                         <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400 flex items-center justify-center flex-shrink-0">
                                             <i class="fa-solid fa-envelope-open-text"></i>
@@ -249,7 +260,7 @@
                                         <ul class="mt-2 space-y-1 pr-12">
                                             @foreach($adminLowStockPreview as $lowStockItem)
                                                 <li>
-                                                    <a href="{{ route('admin.products.edit', $lowStockItem) }}" class="flex items-center justify-between gap-2 text-xs text-gray-700 dark:text-gray-300 hover:text-sheinPink transition">
+                                                    <a href="{{ $adminUser->hasPermission('products.edit') ? route('admin.products.edit', $lowStockItem) : route('admin.products.index') }}" class="flex items-center justify-between gap-2 text-xs text-gray-700 dark:text-gray-300 hover:text-sheinPink transition">
                                                         <span class="truncate">{{ $lowStockItem->name }}</span>
                                                         <span class="flex-shrink-0 font-extrabold {{ (int) $lowStockItem->stock === 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400' }}">
                                                             {{ (int) $lowStockItem->stock === 0 ? 'نفدت الكمية' : 'متبقي ' . (int) $lowStockItem->stock }}

@@ -15,6 +15,7 @@
  <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">التاريخ: {{ $order->created_at->format('Y-m-d h:i A') }}</p>
  </div>
 
+ @if(auth()->user()->hasPermission('orders.update_status'))
  <form action="{{ route('admin.orders.updateStatus', $order->id) }}" method="POST" class="w-full md:w-auto">
  @csrf
  @method('PATCH')
@@ -36,6 +37,7 @@
  <x-input-error :messages="$errors->get('status')" class="mt-2" />
  <x-input-error :messages="$errors->get('note')" class="mt-2" />
  </form>
+ @endif
  </div>
 
  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">

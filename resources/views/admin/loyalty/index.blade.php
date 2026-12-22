@@ -3,33 +3,44 @@
 @section('title', 'نقاط الولاء | لوحة التحكم')
 
 @section('content')
+    @php
+        $canManageLoyaltySettings = auth()->user()->hasPermission('loyalty.settings');
+        $canAdjustPoints = auth()->user()->hasPermission('loyalty.points');
+    @endphp
     <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">نظام النقاط والولاء</h1>
             <p class="mt-2 text-gray-500 dark:text-gray-400">اضبط قواعد كسب النقاط واستبدالها، وتابع أرصدة العملاء وسجل حركات النقاط.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-            <form action="{{ route('admin.loyalty.toggle') }}" method="POST" class="inline-flex">
-                @csrf
-                @method('PATCH')
-                <button type="submit" role="switch" aria-checked="{{ $setting->enabled() ? 'true' : 'false' }}"
-                        title="{{ $setting->enabled() ? 'اضغط لإيقاف نظام نقاط الولاء مؤقتاً' : 'اضغط لتفعيل نظام نقاط الولاء' }}"
-                        class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition {{ $setting->enabled() ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-900/30 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-900/30 dark:text-red-400' }}">
-                    <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors {{ $setting->enabled() ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600' }}">
-                        <span class="h-4 w-4 rounded-full bg-white shadow transition-transform {{ $setting->enabled() ? '-translate-x-5' : 'translate-x-0' }}"></span>
-                    </span>
-                    <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
-                    {{ $setting->enabled() ? 'نظام النقاط مفعّل' : 'نظام النقاط متوقف' }}
-                </button>
-            </form>
-            @if($setting->exists)
-                <form action="{{ route('admin.loyalty.settings.reset') }}" method="POST" data-confirm="سيتم حذف الإعدادات المخصصة وإعادة القواعد الافتراضية. هل أنت متأكد؟">
+            @if($canManageLoyaltySettings)
+                <form action="{{ route('admin.loyalty.toggle') }}" method="POST" class="inline-flex">
                     @csrf
-                    @method('DELETE')
-                    <button type="submit" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 transition hover:border-red-300 hover:text-red-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                        <i class="fa-solid fa-rotate-right ml-1"></i> استعادة الافتراضي
+                    @method('PATCH')
+                    <button type="submit" role="switch" aria-checked="{{ $setting->enabled() ? 'true' : 'false' }}"
+                            title="{{ $setting->enabled() ? 'اضغط لإيقاف نظام نقاط الولاء مؤقتاً' : 'اضغط لتفعيل نظام نقاط الولاء' }}"
+                            class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition {{ $setting->enabled() ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-900/30 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-900/30 dark:text-red-400' }}">
+                        <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors {{ $setting->enabled() ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600' }}">
+                            <span class="h-4 w-4 rounded-full bg-white shadow transition-transform {{ $setting->enabled() ? '-translate-x-5' : 'translate-x-0' }}"></span>
+                        </span>
+                        <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
+                        {{ $setting->enabled() ? 'نظام النقاط مفعّل' : 'نظام النقاط متوقف' }}
                     </button>
                 </form>
+                @if($setting->exists)
+                    <form action="{{ route('admin.loyalty.settings.reset') }}" method="POST" data-confirm="سيتم حذف الإعدادات المخصصة وإعادة القواعد الافتراضية. هل أنت متأكد؟">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 transition hover:border-red-300 hover:text-red-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                            <i class="fa-solid fa-rotate-right ml-1"></i> استعادة الافتراضي
+                        </button>
+                    </form>
+                @endif
+            @else
+                <span class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold {{ $setting->enabled() ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-900/30 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/40 dark:bg-red-900/30 dark:text-red-400' }}">
+                    <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
+                    {{ $setting->enabled() ? 'نظام النقاط مفعّل' : 'نظام النقاط متوقف' }}
+                </span>
             @endif
         </div>
     </div>
@@ -86,7 +97,12 @@
                     تُحسب النقاط المكتسبة على قيمة المنتجات بعد خصم الكوبون والنقاط (بدون الشحن). كل 1,000 د.ع مؤهلة تمنح عدد النقاط المحدد أدناه.
                 </p>
 
-                <form action="{{ route('admin.loyalty.settings.update') }}" method="POST" class="space-y-5">
+                @if(! $canManageLoyaltySettings)
+                    <div class="rounded-xl border border-amber-100 bg-amber-50/70 p-4 text-xs font-bold leading-6 text-amber-800 dark:border-amber-900/30 dark:bg-amber-900/10 dark:text-amber-300">
+                        <i class="fa-solid fa-lock ml-1"></i> لا تملك صلاحية تعديل إعدادات برنامج الولاء، يمكنك الاطلاع على القواعد فقط.
+                    </div>
+                @endif
+                <form action="{{ route('admin.loyalty.settings.update') }}" method="POST" class="space-y-5" @if(! $canManageLoyaltySettings) inert @endif>
                     @csrf
                     @method('PUT')
 
@@ -136,9 +152,11 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
-                        <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
-                    </button>
+                    @if($canManageLoyaltySettings)
+                        <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
+                            <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
+                        </button>
+                    @endif
                 </form>
             </div>
         </div>
@@ -195,6 +213,7 @@
                                     $adjustTarget = (string) old('loyalty_user_id', '');
                                     $adjustOpen = $adjustHasErrors && ($adjustTarget === '' || $adjustTarget === (string) $customer->id);
                                 @endphp
+                                @if($canAdjustPoints)
                                 <details data-loyalty-adjust class="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 dark:border-gray-700 dark:bg-gray-900/30" @if($adjustOpen) open @endif>
                                     <summary class="cursor-pointer list-none px-4 py-2.5 text-xs font-bold text-gray-600 transition hover:text-sheinPink dark:text-gray-300">
                                         <i class="fa-solid fa-pen-to-square ml-1"></i> تعديل نقاط العميل
@@ -226,6 +245,7 @@
                                         </div>
                                     </form>
                                 </details>
+                                @endif
                             </div>
                         @endforeach
                     </div>

@@ -48,6 +48,7 @@ class ActivityLog extends Model
             'gift_card_settings' => ['class' => GiftCardSetting::class, 'label' => 'إعدادات بطاقات الهدايا', 'icon' => 'fa-gift'],
             'gift_card' => ['class' => GiftCard::class, 'label' => 'بطاقة هدايا', 'icon' => 'fa-credit-card'],
             'user' => ['class' => User::class, 'label' => 'عميل', 'icon' => 'fa-user'],
+            'role' => ['class' => \App\Models\Role::class, 'label' => 'دور وصلاحيات', 'icon' => 'fa-user-shield'],
         ];
     }
 

@@ -13,7 +13,7 @@
             </p>
         </div>
 
-        @if ($unreadCount > 0)
+        @if ($unreadCount > 0 && auth()->user()->hasPermission('messages.read'))
             <form action="{{ route('admin.messages.markAllRead') }}" method="POST">
                 @csrf
                 <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 transition hover:bg-sky-100 dark:border-sky-900/40 dark:bg-sky-900/20 dark:text-sky-300 dark:hover:bg-sky-900/40">
@@ -88,7 +88,7 @@
                                         <a href="{{ route('admin.messages.show', $message) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
                                             <i class="fa-solid fa-eye"></i> عرض
                                         </a>
-                                        @if (! $message->is_read)
+                                        @if (! $message->is_read && auth()->user()->hasPermission('messages.read'))
                                             <form action="{{ route('admin.messages.read', $message) }}" method="POST" class="inline">
                                                 @csrf
                                                 @method('PATCH')
@@ -97,13 +97,15 @@
                                                 </button>
                                             </form>
                                         @endif
-                                        <form action="{{ route('admin.messages.destroy', $message) }}" method="POST" data-confirm="سيتم حذف رسالة «{{ $message->subject }}» نهائياً. متابعة؟" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">
-                                                <i class="fa-solid fa-trash"></i> حذف
-                                            </button>
-                                        </form>
+                                        @if(auth()->user()->hasPermission('messages.delete'))
+                                            <form action="{{ route('admin.messages.destroy', $message) }}" method="POST" data-confirm="سيتم حذف رسالة «{{ $message->subject }}» نهائياً. متابعة؟" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">
+                                                    <i class="fa-solid fa-trash"></i> حذف
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

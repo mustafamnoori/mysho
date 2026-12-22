@@ -16,7 +16,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                @if (! $message->is_read)
+                @if (! $message->is_read && auth()->user()->hasPermission('messages.read'))
                     <form action="{{ route('admin.messages.read', $message) }}" method="POST">
                         @csrf
                         @method('PATCH')
@@ -29,13 +29,15 @@
                    class="inline-flex items-center gap-2 rounded-xl bg-sheinPink px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-red-600">
                     <i class="fa-solid fa-reply"></i> الرد بالبريد
                 </a>
-                <form action="{{ route('admin.messages.destroy', $message) }}" method="POST" data-confirm="سيتم حذف هذه الرسالة نهائياً. متابعة؟">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50 dark:border-red-900/40 dark:bg-gray-800 dark:text-red-400 dark:hover:bg-red-900/20">
-                        <i class="fa-solid fa-trash"></i> حذف
-                    </button>
-                </form>
+                @if(auth()->user()->hasPermission('messages.delete'))
+                    <form action="{{ route('admin.messages.destroy', $message) }}" method="POST" data-confirm="سيتم حذف هذه الرسالة نهائياً. متابعة؟">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-50 dark:border-red-900/40 dark:bg-gray-800 dark:text-red-400 dark:hover:bg-red-900/20">
+                            <i class="fa-solid fa-trash"></i> حذف
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
 

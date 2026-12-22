@@ -8,9 +8,18 @@
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">الموظفون والصلاحيات</h1>
             <p class="mt-2 text-gray-500 dark:text-gray-400">أضف موظفين وأسند لهم أدواراً وصلاحيات محددة، أو خصّص صلاحيات كل موظف على حدة.</p>
         </div>
-        <a href="{{ route('admin.staff.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
-            <i class="fa-solid fa-user-plus"></i> إضافة موظف
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            @if(auth()->user()->hasPermission('roles.view'))
+                <a href="{{ route('admin.roles.index') }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-2.5 font-bold text-gray-700 shadow-sm transition hover:border-sheinPink hover:text-sheinPink dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                    <i class="fa-solid fa-user-shield"></i> إدارة الأدوار والصلاحيات
+                </a>
+            @endif
+            @if(auth()->user()->hasPermission('staff.create'))
+                <a href="{{ route('admin.staff.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
+                    <i class="fa-solid fa-user-plus"></i> إضافة موظف
+                </a>
+            @endif
+        </div>
     </div>
 
     <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -66,8 +75,8 @@
             <form action="{{ route('admin.staff.index') }}" method="GET" class="flex w-full flex-wrap gap-2 lg:w-auto">
                 <select name="role" class="rounded-xl bg-sheinLight p-2.5 text-sm outline-none transition focus:ring-2 focus:ring-sheinPink dark:bg-gray-900">
                     <option value="">كل الأدوار</option>
-                    @foreach($staffRoles as $role)
-                        <option value="{{ $role }}" @selected($roleFilter === $role)>{{ config("permissions.role_labels.$role", $role) }}</option>
+                    @foreach($staffRoles as $roleKey => $roleLabel)
+                        <option value="{{ $roleKey }}" @selected($roleFilter === $roleKey)>{{ $roleLabel }}</option>
                     @endforeach
                 </select>
                 <input type="text" name="q" value="{{ $search }}" placeholder="ابحث بالاسم أو البريد أو الهاتف..."
@@ -157,25 +166,31 @@
                             </td>
                             <td class="p-4">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <a href="{{ route('admin.staff.edit', $member) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200">
-                                        <i class="fa-solid fa-pen"></i> تعديل
-                                    </a>
+                                    @if(auth()->user()->hasPermission('staff.edit'))
+                                        <a href="{{ route('admin.staff.edit', $member) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200">
+                                            <i class="fa-solid fa-pen"></i> تعديل الصلاحيات
+                                        </a>
+                                    @endif
                                     @if(! $member->is(auth()->user()))
-                                        <form action="{{ route('admin.staff.toggle', $member) }}" method="POST" class="inline">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $member->is_active ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300' }}">
-                                                <i class="fa-solid {{ $member->is_active ? 'fa-user-slash' : 'fa-user-check' }}"></i>
-                                                {{ $member->is_active ? 'تعطيل' : 'تفعيل' }}
-                                            </button>
-                                        </form>
-                                        <form action="{{ route('admin.staff.destroy', $member) }}" method="POST" class="inline" data-confirm="سيتم حذف حساب الموظف نهائياً. متابعة؟">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400" title="حذف">
-                                                <i class="fa-solid fa-trash-can"></i>
-                                            </button>
-                                        </form>
+                                        @if(auth()->user()->hasPermission('staff.edit'))
+                                            <form action="{{ route('admin.staff.toggle', $member) }}" method="POST" class="inline">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $member->is_active ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300' }}">
+                                                    <i class="fa-solid {{ $member->is_active ? 'fa-user-slash' : 'fa-user-check' }}"></i>
+                                                    {{ $member->is_active ? 'تعطيل' : 'تفعيل' }}
+                                                </button>
+                                            </form>
+                                        @endif
+                                        @if(auth()->user()->hasPermission('staff.delete'))
+                                            <form action="{{ route('admin.staff.destroy', $member) }}" method="POST" class="inline" data-confirm="سيتم حذف حساب الموظف نهائياً. متابعة؟">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400" title="حذف">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                </button>
+                                            </form>
+                                        @endif
                                     @endif
                                 </div>
                             </td>

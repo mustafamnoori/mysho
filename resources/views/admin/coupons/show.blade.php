@@ -16,19 +16,21 @@
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $coupon->description }}</p>
                 @endif
             </div>
-            <div class="flex items-center gap-2">
-                <a href="{{ route('admin.coupons.edit', $coupon) }}" class="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-black dark:bg-gray-700 dark:hover:bg-gray-600">
-                    <i class="fa-solid fa-pen"></i> تعديل الكوبون
-                </a>
-                <form action="{{ route('admin.coupons.toggle', $coupon) }}" method="POST">
-                    @csrf
-                    @method('PATCH')
-                    <button type="submit" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition {{ $coupon->is_active ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300' }}">
-                        <i class="fa-solid {{ $coupon->is_active ? 'fa-pause' : 'fa-play' }}"></i>
-                        {{ $coupon->is_active ? 'تعطيل' : 'تفعيل' }}
-                    </button>
-                </form>
-            </div>
+            @if(auth()->user()->hasPermission('coupons.edit'))
+                <div class="flex items-center gap-2">
+                    <a href="{{ route('admin.coupons.edit', $coupon) }}" class="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-black dark:bg-gray-700 dark:hover:bg-gray-600">
+                        <i class="fa-solid fa-pen"></i> تعديل الكوبون
+                    </a>
+                    <form action="{{ route('admin.coupons.toggle', $coupon) }}" method="POST">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition {{ $coupon->is_active ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300' }}">
+                            <i class="fa-solid {{ $coupon->is_active ? 'fa-pause' : 'fa-play' }}"></i>
+                            {{ $coupon->is_active ? 'تعطيل' : 'تفعيل' }}
+                        </button>
+                    </form>
+                </div>
+            @endif
         </div>
 
         <div class="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">

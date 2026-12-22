@@ -16,16 +16,18 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('admin.reports.orders.export', array_filter(['format' => 'xlsx', 'status' => $status, 'unread' => $unread ? 1 : null, 'q' => $search ?: null])) }}"
-                   class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 transition hover:border-emerald-400 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300" title="تصدير الطلبات المعروضة إلى Excel">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
-                <a href="{{ route('admin.reports.orders.export', array_filter(['format' => 'pdf', 'status' => $status, 'unread' => $unread ? 1 : null, 'q' => $search ?: null])) }}"
-                   class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 transition hover:border-red-400 hover:bg-red-100 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300" title="تصدير الطلبات المعروضة إلى PDF">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
+                @if(auth()->user()->hasPermission('reports.export'))
+                    <a href="{{ route('admin.reports.orders.export', array_filter(['format' => 'xlsx', 'status' => $status, 'unread' => $unread ? 1 : null, 'q' => $search ?: null])) }}"
+                       class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 transition hover:border-emerald-400 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300" title="تصدير الطلبات المعروضة إلى Excel">
+                        <i class="fa-solid fa-file-excel"></i> Excel
+                    </a>
+                    <a href="{{ route('admin.reports.orders.export', array_filter(['format' => 'pdf', 'status' => $status, 'unread' => $unread ? 1 : null, 'q' => $search ?: null])) }}"
+                       class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 transition hover:border-red-400 hover:bg-red-100 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300" title="تصدير الطلبات المعروضة إلى PDF">
+                        <i class="fa-solid fa-file-pdf"></i> PDF
+                    </a>
+                @endif
 
-                @if($unreadCount > 0)
+                @if($unreadCount > 0 && auth()->user()->hasPermission('orders.mark_read'))
                     <form action="{{ route('admin.orders.markAllRead') }}" method="POST">
                         @csrf
                         <button type="submit" class="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-sm font-bold text-gray-700 transition hover:border-sheinPink hover:text-sheinPink dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200">

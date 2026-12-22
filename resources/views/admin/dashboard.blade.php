@@ -37,7 +37,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                 @foreach($lowStockProducts as $product)
-                    <a href="{{ route('admin.products.edit', $product) }}" class="group bg-white/80 dark:bg-gray-800/70 border border-amber-100 dark:border-amber-900/30 rounded-xl p-4 flex items-center justify-between gap-3 hover:border-amber-300 dark:hover:border-amber-700 transition">
+                    <a href="{{ $canEditProducts ? route('admin.products.edit', $product) : route('admin.products.index') }}" class="group bg-white/80 dark:bg-gray-800/70 border border-amber-100 dark:border-amber-900/30 rounded-xl p-4 flex items-center justify-between gap-3 hover:border-amber-300 dark:hover:border-amber-700 transition">
                         <div class="min-w-0">
                             <p class="font-bold text-sm text-gray-900 dark:text-white truncate">{{ $product->name }}</p>
                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ number_format($product->price, 0) }} د.ع</p>

@@ -3,33 +3,44 @@
 @section('title', 'بطاقات الهدايا | لوحة التحكم')
 
 @section('content')
+    @php
+        $canManageGiftSettings = auth()->user()->hasPermission('gift_cards.settings');
+        $canManageGiftCards = auth()->user()->hasPermission('gift_cards.cards');
+    @endphp
     <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">بطاقات الهدايا</h1>
             <p class="mt-2 text-gray-500 dark:text-gray-400">إدارة إعدادات بطاقات الهدايا، ومتابعة البطاقات الصادرة وأرصدتها وحركات الاستبدال والتعديل.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-            <form action="{{ route('admin.gift-cards.settings.toggle') }}" method="POST" class="inline-flex">
-                @csrf
-                @method('PATCH')
-                <button type="submit" role="switch" aria-checked="{{ $setting->enabled() ? 'true' : 'false' }}"
-                        title="{{ $setting->enabled() ? 'اضغط لإيقاف إصدار بطاقات الهدايا الجديدة مؤقتاً' : 'اضغط لتفعيل نظام بطاقات الهدايا' }}"
-                        class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition {{ $setting->enabled() ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-900/30 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-900/30 dark:text-red-400' }}">
-                    <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors {{ $setting->enabled() ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600' }}">
-                        <span class="h-4 w-4 rounded-full bg-white shadow transition-transform {{ $setting->enabled() ? '-translate-x-5' : 'translate-x-0' }}"></span>
-                    </span>
-                    <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
-                    {{ $setting->enabled() ? 'نظام بطاقات الهدايا مفعّل' : 'نظام بطاقات الهدايا متوقف' }}
-                </button>
-            </form>
-            @if($setting->exists)
-                <form action="{{ route('admin.gift-cards.settings.reset') }}" method="POST" data-confirm="سيتم حذف الإعدادات المخصصة وإعادة إعدادات بطاقات الهدايا الافتراضية. هل أنت متأكد؟">
+            @if($canManageGiftSettings)
+                <form action="{{ route('admin.gift-cards.settings.toggle') }}" method="POST" class="inline-flex">
                     @csrf
-                    @method('DELETE')
-                    <button type="submit" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 transition hover:border-red-300 hover:text-red-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                        <i class="fa-solid fa-rotate-right ml-1"></i> استعادة الافتراضي
+                    @method('PATCH')
+                    <button type="submit" role="switch" aria-checked="{{ $setting->enabled() ? 'true' : 'false' }}"
+                            title="{{ $setting->enabled() ? 'اضغط لإيقاف إصدار بطاقات الهدايا الجديدة مؤقتاً' : 'اضغط لتفعيل نظام بطاقات الهدايا' }}"
+                            class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition {{ $setting->enabled() ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-900/30 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/40 dark:bg-red-900/30 dark:text-red-400' }}">
+                        <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors {{ $setting->enabled() ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600' }}">
+                            <span class="h-4 w-4 rounded-full bg-white shadow transition-transform {{ $setting->enabled() ? '-translate-x-5' : 'translate-x-0' }}"></span>
+                        </span>
+                        <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
+                        {{ $setting->enabled() ? 'نظام بطاقات الهدايا مفعّل' : 'نظام بطاقات الهدايا متوقف' }}
                     </button>
                 </form>
+                @if($setting->exists)
+                    <form action="{{ route('admin.gift-cards.settings.reset') }}" method="POST" data-confirm="سيتم حذف الإعدادات المخصصة وإعادة إعدادات بطاقات الهدايا الافتراضية. هل أنت متأكد؟">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 transition hover:border-red-300 hover:text-red-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                            <i class="fa-solid fa-rotate-right ml-1"></i> استعادة الافتراضي
+                        </button>
+                    </form>
+                @endif
+            @else
+                <span class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold {{ $setting->enabled() ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-900/30 dark:text-emerald-400' : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/40 dark:bg-red-900/30 dark:text-red-400' }}">
+                    <i class="fa-solid {{ $setting->enabled() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
+                    {{ $setting->enabled() ? 'نظام بطاقات الهدايا مفعّل' : 'نظام بطاقات الهدايا متوقف' }}
+                </span>
             @endif
         </div>
     </div>
@@ -82,7 +93,12 @@
                     تحدد هذه الإعدادات حدود قيم بطاقات الهدايا عند استبدالها بالنقاط ومدة صلاحيتها. عند إيقاف النظام لا يمكن للعملاء استبدال بطاقات جديدة، وتبقى البطاقات الصادرة قابلة للاستخدام.
                 </p>
 
-                <form action="{{ route('admin.gift-cards.settings.update') }}" method="POST" class="space-y-5">
+                @if(! $canManageGiftSettings)
+                    <div class="mb-4 rounded-xl border border-amber-100 bg-amber-50/70 p-4 text-xs font-bold leading-6 text-amber-800 dark:border-amber-900/30 dark:bg-amber-900/10 dark:text-amber-300">
+                        <i class="fa-solid fa-lock ml-1"></i> لا تملك صلاحية تعديل إعدادات بطاقات الهدايا، يمكنك الاطلاع عليها فقط.
+                    </div>
+                @endif
+                <form action="{{ route('admin.gift-cards.settings.update') }}" method="POST" class="space-y-5" @if(! $canManageGiftSettings) inert @endif>
                     @csrf
                     @method('PUT')
 
@@ -124,9 +140,11 @@
                         <x-input-error :messages="$errors->get('expiry_days')" class="mt-2" />
                     </div>
 
-                    <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
-                        <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
-                    </button>
+                    @if($canManageGiftSettings)
+                        <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
+                            <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
+                        </button>
+                    @endif
                 </form>
             </div>
         </div>
@@ -209,6 +227,7 @@
                                             <p class="text-lg font-extrabold text-sheinPink">{{ number_format((float) $card->balance, 0) }} <span class="text-xs font-bold text-gray-400">/ {{ number_format((float) $card->initial_balance, 0) }} د.ع</span></p>
                                         </div>
 
+                                        @if($canManageGiftCards)
                                         <div class="flex flex-wrap items-center gap-2">
                                             @if($card->status === \App\Models\GiftCard::STATUS_ACTIVE)
                                                 <form action="{{ route('admin.gift-cards.toggle', $card) }}" method="POST" data-confirm="سيتم تعطيل بطاقة الهدايا {{ $card->code }} ولن يتمكن أحد من استخدام رصيدها حتى إعادة تفعيلها. هل أنت متأكد؟">
@@ -242,6 +261,7 @@
                                                 </button>
                                             </form>
                                         </details>
+                                        @endif
                                     </div>
                                 </div>
                             </div>

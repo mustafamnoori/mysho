@@ -3,6 +3,10 @@
 @section('title', $definition['label'] . ' | واتساب')
 
 @section('content')
+    @php
+        $canUpdateNotifications = auth()->user()->hasPermission('notifications.update');
+        $canTestNotifications = auth()->user()->hasPermission('notifications.test');
+    @endphp
     <div class="mx-auto max-w-4xl space-y-6">
 
         <div class="flex flex-col gap-4 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:flex-row sm:items-center sm:justify-between">
@@ -25,6 +29,7 @@
                     <i class="fa-solid fa-eye"></i> معاينة
                 </a>
 
+                @if($canUpdateNotifications)
                 <form action="{{ route('admin.settings.whatsapp.templates.reset', $key) }}" method="POST"
                       data-confirm="سيتم حذف التخصيص والعودة إلى النص الافتراضي. متابعة؟">
                     @csrf
@@ -33,11 +38,19 @@
                         <i class="fa-solid fa-rotate-left"></i> النص الافتراضي
                     </button>
                 </form>
+                @endif
             </div>
         </div>
 
+        @if(! $canUpdateNotifications)
+            <div class="rounded-2xl border border-amber-100 bg-amber-50/70 p-4 text-sm font-bold leading-6 text-amber-800 dark:border-amber-900/30 dark:bg-amber-900/10 dark:text-amber-300">
+                <i class="fa-solid fa-lock ml-1"></i> لا تملك صلاحية تعديل قوالب الإشعارات، يمكنك معاينتها فقط.
+            </div>
+        @endif
+
         <form action="{{ route('admin.settings.whatsapp.templates.update', $key) }}" method="POST"
-              class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+              class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+              @if(! $canUpdateNotifications) inert @endif>
             @csrf
             @method('PUT')
 
@@ -129,14 +142,17 @@
                 @endif
             </div>
 
+            @if($canUpdateNotifications)
             <div class="mt-6">
                 <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-sheinPink px-6 py-3 font-bold text-white shadow-md transition hover:bg-red-600">
                     <i class="fa-solid fa-floppy-disk"></i> حفظ القالب
                 </button>
             </div>
+            @endif
         </form>
 
         {{-- إرسال نسخة تجريبية --}}
+        @if($canTestNotifications)
         <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <h2 class="mb-1 text-lg font-bold text-gray-900 dark:text-white">إرسال نسخة تجريبية</h2>
             <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">تصل الرسالة ببيانات وهمية (عميل وطلب تجريبي).</p>
@@ -152,5 +168,6 @@
             </form>
             <x-input-error :messages="$errors->get('phone')" class="mt-2" />
         </div>
+        @endif
     </div>
 @endsection

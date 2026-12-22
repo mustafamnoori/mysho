@@ -7,15 +7,19 @@
         <div class="flex flex-wrap justify-between items-center gap-3 mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white">إدارة المنتجات</h1>
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('admin.reports.products.export', 'xlsx') }}" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 transition hover:border-emerald-400 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300" title="تصدير المنتجات إلى Excel">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
-                <a href="{{ route('admin.reports.products.export', 'pdf') }}" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 transition hover:border-red-400 hover:bg-red-100 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300" title="تصدير المنتجات إلى PDF">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('admin.products.create') }}" class="bg-sheinPink hover:bg-red-600 text-white px-5 py-2.5 rounded-xl font-bold transition shadow-md flex items-center gap-2">
-                    <i class="fa-solid fa-plus"></i> إضافة منتج
-                </a>
+                @if(auth()->user()->hasPermission('reports.export'))
+                    <a href="{{ route('admin.reports.products.export', 'xlsx') }}" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 transition hover:border-emerald-400 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-300" title="تصدير المنتجات إلى Excel">
+                        <i class="fa-solid fa-file-excel"></i> Excel
+                    </a>
+                    <a href="{{ route('admin.reports.products.export', 'pdf') }}" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 transition hover:border-red-400 hover:bg-red-100 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300" title="تصدير المنتجات إلى PDF">
+                        <i class="fa-solid fa-file-pdf"></i> PDF
+                    </a>
+                @endif
+                @if(auth()->user()->hasPermission('products.create'))
+                    <a href="{{ route('admin.products.create') }}" class="bg-sheinPink hover:bg-red-600 text-white px-5 py-2.5 rounded-xl font-bold transition shadow-md flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> إضافة منتج
+                    </a>
+                @endif
             </div>
         </div>
 
@@ -61,12 +65,16 @@
                             <td class="p-4 font-bold text-sheinPink">{{ number_format($product->price, 0) }} د.ع</td>
                             <td class="p-4 font-semibold text-gray-700 dark:text-gray-300">{{ $product->stock }}</td>
                             <td class="p-4 flex gap-2">
-                                <a href="{{ route('admin.products.edit', $product->id) }}" class="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg hover:bg-blue-100 transition" title="تعديل"><i class="fa-solid fa-pen-to-square"></i></a>
-                                <form action="{{ route('admin.products.destroy', $product->id) }}" method="POST" data-confirm="هل أنت متأكد من الحذف؟">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-2 rounded-lg hover:bg-red-100 transition" title="حذف"><i class="fa-solid fa-trash-can"></i></button>
-                                </form>
+                                @if(auth()->user()->hasPermission('products.edit'))
+                                    <a href="{{ route('admin.products.edit', $product->id) }}" class="bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 p-2 rounded-lg hover:bg-blue-100 transition" title="تعديل"><i class="fa-solid fa-pen-to-square"></i></a>
+                                @endif
+                                @if(auth()->user()->hasPermission('products.delete'))
+                                    <form action="{{ route('admin.products.destroy', $product->id) }}" method="POST" data-confirm="هل أنت متأكد من الحذف؟">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 p-2 rounded-lg hover:bg-red-100 transition" title="حذف"><i class="fa-solid fa-trash-can"></i></button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @empty

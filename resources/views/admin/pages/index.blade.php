@@ -10,9 +10,11 @@
                 تحكم في صفحات الثقة مثل «من نحن» و«سياسة الشحن» و«الأسئلة الشائعة» و«اتصل بنا»، وعدّل نصوصها بصيغة Markdown.
             </p>
         </div>
-        <a href="{{ route('admin.pages.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
-            <i class="fa-solid fa-plus"></i> صفحة جديدة
-        </a>
+        @if(auth()->user()->hasPermission('pages.create'))
+            <a href="{{ route('admin.pages.create') }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 font-bold text-white shadow-md transition hover:bg-red-600">
+                <i class="fa-solid fa-plus"></i> صفحة جديدة
+            </a>
+        @endif
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
@@ -66,16 +68,20 @@
                                 <td class="p-4 font-bold text-gray-700 dark:text-gray-300">{{ $page->sort_order }}</td>
                                 <td class="p-4">
                                     <div class="flex items-center gap-2">
-                                        <a href="{{ route('admin.pages.edit', $page) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
-                                            <i class="fa-solid fa-pen"></i> تعديل
-                                        </a>
-                                        <form action="{{ route('admin.pages.destroy', $page) }}" method="POST" data-confirm="سيتم حذف الصفحة «{{ $page->title }}» نهائياً. متابعة؟" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">
-                                                <i class="fa-solid fa-trash"></i> حذف
-                                            </button>
-                                        </form>
+                                        @if(auth()->user()->hasPermission('pages.edit'))
+                                            <a href="{{ route('admin.pages.edit', $page) }}" class="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600">
+                                                <i class="fa-solid fa-pen"></i> تعديل
+                                            </a>
+                                        @endif
+                                        @if(auth()->user()->hasPermission('pages.delete'))
+                                            <form action="{{ route('admin.pages.destroy', $page) }}" method="POST" data-confirm="سيتم حذف الصفحة «{{ $page->title }}» نهائياً. متابعة؟" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50">
+                                                    <i class="fa-solid fa-trash"></i> حذف
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

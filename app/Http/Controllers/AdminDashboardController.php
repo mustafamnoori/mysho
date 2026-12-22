@@ -12,9 +12,10 @@ class AdminDashboardController extends Controller
     public function index()
     {
         $user = auth()->user();
-        $canViewOrders = $user->hasPermission('orders.view') || $user->hasPermission('reports.view');
+        $canViewOrders = $user->hasPermission('orders.view');
+        $canEditProducts = $user->hasPermission('products.edit');
         $canViewProducts = $user->hasPermission('products.view');
-        $canManageProducts = $user->hasPermission('products.manage');
+        $canManageProducts = $user->hasPermission('products.create');
 
         $totalSales = 0.0;
         $totalOrders = 0;
@@ -60,7 +61,8 @@ class AdminDashboardController extends Controller
             'lowStockThreshold',
             'canViewOrders',
             'canViewProducts',
-            'canManageProducts'
+            'canManageProducts',
+            'canEditProducts'
         ));
     }
 }

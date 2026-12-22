@@ -23,6 +23,7 @@ use App\Http\Controllers\AdminGiftCardController;
 use App\Http\Controllers\AdminLoyaltyController;
 use App\Http\Controllers\AdminMailSettingsController;
 use App\Http\Controllers\AdminReferralController;
+use App\Http\Controllers\AdminRoleController;
 use App\Http\Controllers\AdminSeoController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\GiftCardController;
@@ -113,39 +114,67 @@ Route::middleware('auth')->group(function () {
     Route::middleware(['admin'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
-        // الموظفون والأدوار والصلاحيات (مدير النظام فقط)
+        // إدارة الموظفين (صلاحيات محصورة بمدير النظام)
         Route::middleware('admin:staff.view')->group(function () {
             Route::get('/staff', [AdminStaffController::class, 'index'])->name('staff.index');
         });
-        Route::middleware('admin:staff.manage')->group(function () {
+        Route::middleware('admin:staff.create')->group(function () {
             Route::get('/staff/create', [AdminStaffController::class, 'create'])->name('staff.create');
             Route::post('/staff', [AdminStaffController::class, 'store'])->name('staff.store');
+        });
+        Route::middleware('admin:staff.edit')->group(function () {
             Route::get('/staff/{staff}/edit', [AdminStaffController::class, 'edit'])->name('staff.edit');
             Route::put('/staff/{staff}', [AdminStaffController::class, 'update'])->name('staff.update');
             Route::patch('/staff/{staff}/toggle', [AdminStaffController::class, 'toggle'])->name('staff.toggle');
+        });
+        Route::middleware('admin:staff.delete')->group(function () {
             Route::delete('/staff/{staff}', [AdminStaffController::class, 'destroy'])->name('staff.destroy');
+        });
+
+        // الأدوار والصلاحيات
+        Route::middleware('admin:roles.view')->group(function () {
+            Route::get('/roles', [AdminRoleController::class, 'index'])->name('roles.index');
+        });
+        Route::middleware('admin:roles.create')->group(function () {
+            Route::get('/roles/create', [AdminRoleController::class, 'create'])->name('roles.create');
+            Route::post('/roles', [AdminRoleController::class, 'store'])->name('roles.store');
+        });
+        Route::middleware('admin:roles.edit')->group(function () {
+            Route::get('/roles/{role}/edit', [AdminRoleController::class, 'edit'])->name('roles.edit');
+            Route::put('/roles/{role}', [AdminRoleController::class, 'update'])->name('roles.update');
+        });
+        Route::middleware('admin:roles.delete')->group(function () {
+            Route::delete('/roles/{role}', [AdminRoleController::class, 'destroy'])->name('roles.destroy');
         });
 
         // المنتجات والمخزون
         Route::middleware('admin:products.view')->group(function () {
             Route::get('/products', [ProductController::class, 'adminIndex'])->name('products.index');
         });
-        Route::middleware('admin:products.manage')->group(function () {
+        Route::middleware('admin:products.create')->group(function () {
             Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
             Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+        });
+        Route::middleware('admin:products.edit')->group(function () {
             Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
             Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update');
+        });
+        Route::middleware('admin:products.delete')->group(function () {
             Route::delete('/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
         });
 
         // الطلبات
         Route::middleware('admin:orders.view')->group(function () {
             Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
-            Route::post('/orders/mark-all-read', [AdminOrderController::class, 'markAllRead'])->name('orders.markAllRead');
             Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
         });
-        Route::middleware('admin:orders.manage')->group(function () {
+        Route::middleware('admin:orders.mark_read')->group(function () {
+            Route::post('/orders/mark-all-read', [AdminOrderController::class, 'markAllRead'])->name('orders.markAllRead');
+        });
+        Route::middleware('admin:orders.update_status')->group(function () {
             Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.updateStatus');
+        });
+        Route::middleware('admin:orders.delete')->group(function () {
             Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->name('orders.destroy');
         });
 
@@ -157,6 +186,8 @@ Route::middleware('auth')->group(function () {
         // التقارير: تصدير الطلبات والمنتجات إلى Excel/PDF
         Route::middleware('admin:reports.view')->group(function () {
             Route::get('/reports', [AdminReportController::class, 'index'])->name('reports.index');
+        });
+        Route::middleware('admin:reports.export')->group(function () {
             Route::get('/reports/orders/export/{format}', [AdminReportController::class, 'exportOrders'])
                 ->whereIn('format', ['xlsx', 'pdf'])
                 ->name('reports.orders.export');
@@ -169,24 +200,32 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin:categories.view')->group(function () {
             Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
         });
-        Route::middleware('admin:categories.manage')->group(function () {
+        Route::middleware('admin:categories.create')->group(function () {
             Route::get('/categories/create', [AdminCategoryController::class, 'create'])->name('categories.create');
             Route::post('/categories', [AdminCategoryController::class, 'store'])->name('categories.store');
+        });
+        Route::middleware('admin:categories.edit')->group(function () {
             Route::get('/categories/{category}/edit', [AdminCategoryController::class, 'edit'])->name('categories.edit');
             Route::put('/categories/{category}', [AdminCategoryController::class, 'update'])->name('categories.update');
+        });
+        Route::middleware('admin:categories.delete')->group(function () {
             Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy'])->name('categories.destroy');
         });
 
         // بانرات الصفحة الرئيسية (السلايدر)
-        Route::middleware('admin:content.view')->group(function () {
+        Route::middleware('admin:banners.view')->group(function () {
             Route::get('/banners', [AdminBannerController::class, 'index'])->name('banners.index');
         });
-        Route::middleware('admin:content.manage')->group(function () {
+        Route::middleware('admin:banners.create')->group(function () {
             Route::get('/banners/create', [AdminBannerController::class, 'create'])->name('banners.create');
             Route::post('/banners', [AdminBannerController::class, 'store'])->name('banners.store');
+        });
+        Route::middleware('admin:banners.edit')->group(function () {
             Route::get('/banners/{banner}/edit', [AdminBannerController::class, 'edit'])->name('banners.edit');
             Route::put('/banners/{banner}', [AdminBannerController::class, 'update'])->name('banners.update');
             Route::patch('/banners/{banner}/toggle', [AdminBannerController::class, 'toggle'])->name('banners.toggle');
+        });
+        Route::middleware('admin:banners.delete')->group(function () {
             Route::delete('/banners/{banner}', [AdminBannerController::class, 'destroy'])->name('banners.destroy');
         });
 
@@ -195,12 +234,16 @@ Route::middleware('auth')->group(function () {
             Route::get('/coupons', [AdminCouponController::class, 'index'])->name('coupons.index');
             Route::get('/coupons/{coupon}', [AdminCouponController::class, 'show'])->whereNumber('coupon')->name('coupons.show');
         });
-        Route::middleware('admin:coupons.manage')->group(function () {
+        Route::middleware('admin:coupons.create')->group(function () {
             Route::get('/coupons/create', [AdminCouponController::class, 'create'])->name('coupons.create');
             Route::post('/coupons', [AdminCouponController::class, 'store'])->name('coupons.store');
+        });
+        Route::middleware('admin:coupons.edit')->group(function () {
             Route::get('/coupons/{coupon}/edit', [AdminCouponController::class, 'edit'])->name('coupons.edit');
             Route::put('/coupons/{coupon}', [AdminCouponController::class, 'update'])->name('coupons.update');
             Route::patch('/coupons/{coupon}/toggle', [AdminCouponController::class, 'toggle'])->name('coupons.toggle');
+        });
+        Route::middleware('admin:coupons.delete')->group(function () {
             Route::delete('/coupons/{coupon}', [AdminCouponController::class, 'destroy'])->name('coupons.destroy');
         });
 
@@ -208,10 +251,12 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin:loyalty.view')->group(function () {
             Route::get('/loyalty', [AdminLoyaltyController::class, 'index'])->name('loyalty.index');
         });
-        Route::middleware('admin:loyalty.manage')->group(function () {
+        Route::middleware('admin:loyalty.settings')->group(function () {
             Route::put('/loyalty/settings', [AdminLoyaltyController::class, 'updateSettings'])->name('loyalty.settings.update');
             Route::patch('/loyalty/toggle', [AdminLoyaltyController::class, 'toggleSettings'])->name('loyalty.toggle');
             Route::delete('/loyalty/settings', [AdminLoyaltyController::class, 'resetSettings'])->name('loyalty.settings.reset');
+        });
+        Route::middleware('admin:loyalty.points')->group(function () {
             Route::post('/loyalty/customers/{user}/points', [AdminLoyaltyController::class, 'adjustPoints'])->name('loyalty.points.adjust');
         });
 
@@ -219,7 +264,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin:referrals.view')->group(function () {
             Route::get('/referrals', [AdminReferralController::class, 'index'])->name('referrals.index');
         });
-        Route::middleware('admin:referrals.manage')->group(function () {
+        Route::middleware('admin:referrals.settings')->group(function () {
             Route::put('/referrals/settings', [AdminReferralController::class, 'updateSettings'])->name('referrals.settings.update');
             Route::delete('/referrals/settings', [AdminReferralController::class, 'resetSettings'])->name('referrals.settings.reset');
         });
@@ -228,10 +273,12 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin:gift_cards.view')->group(function () {
             Route::get('/gift-cards', [AdminGiftCardController::class, 'index'])->name('gift-cards.index');
         });
-        Route::middleware('admin:gift_cards.manage')->group(function () {
+        Route::middleware('admin:gift_cards.settings')->group(function () {
             Route::put('/gift-cards/settings', [AdminGiftCardController::class, 'updateSettings'])->name('gift-cards.settings.update');
             Route::patch('/gift-cards/settings/toggle', [AdminGiftCardController::class, 'toggleSettings'])->name('gift-cards.settings.toggle');
             Route::delete('/gift-cards/settings', [AdminGiftCardController::class, 'resetSettings'])->name('gift-cards.settings.reset');
+        });
+        Route::middleware('admin:gift_cards.cards')->group(function () {
             Route::patch('/gift-cards/{giftCard}/toggle', [AdminGiftCardController::class, 'toggleStatus'])->name('gift-cards.toggle');
             Route::post('/gift-cards/{giftCard}/adjust', [AdminGiftCardController::class, 'adjustBalance'])->name('gift-cards.adjust');
         });
@@ -240,9 +287,13 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin:shipping.view')->group(function () {
             Route::get('/shipping', [AdminShippingController::class, 'index'])->name('shipping.index');
         });
-        Route::middleware('admin:shipping.manage')->group(function () {
+        Route::middleware('admin:shipping.create')->group(function () {
             Route::post('/shipping', [AdminShippingController::class, 'store'])->name('shipping.store');
+        });
+        Route::middleware('admin:shipping.edit')->group(function () {
             Route::patch('/shipping/{shippingZone}', [AdminShippingController::class, 'update'])->name('shipping.update');
+        });
+        Route::middleware('admin:shipping.delete')->group(function () {
             Route::delete('/shipping/{shippingZone}', [AdminShippingController::class, 'destroy'])->name('shipping.destroy');
         });
 
@@ -250,60 +301,69 @@ Route::middleware('auth')->group(function () {
         Route::middleware('admin:seo.view')->group(function () {
             Route::get('/settings/seo', [AdminSeoController::class, 'index'])->name('settings.seo');
         });
-        Route::middleware('admin:seo.manage')->group(function () {
+        Route::middleware('admin:seo.update')->group(function () {
             Route::put('/settings/seo', [AdminSeoController::class, 'update'])->name('settings.seo.update');
             Route::delete('/settings/seo', [AdminSeoController::class, 'reset'])->name('settings.seo.reset');
         });
 
-        // البريد الإلكتروني: إعدادات الإرسال والقوالب
+        // البريد الإلكتروني وواتساب: الإعدادات والقوالب
         Route::middleware('admin:notifications.view')->group(function () {
             Route::get('/settings/mail', [AdminMailSettingsController::class, 'index'])->name('settings.mail');
             Route::get('/settings/mail/templates/{key}', [AdminEmailTemplatesController::class, 'edit'])->name('settings.mail.templates.edit');
             Route::get('/settings/mail/templates/{key}/preview', [AdminEmailTemplatesController::class, 'preview'])->name('settings.mail.templates.preview');
 
-            // واتساب: نفس بنية إعدادات البريد (إعدادات، قوالب، سجل إرسال)
             Route::get('/settings/whatsapp', [AdminWhatsAppController::class, 'index'])->name('settings.whatsapp');
             Route::get('/settings/whatsapp/templates/{key}', [AdminWhatsAppTemplatesController::class, 'edit'])->name('settings.whatsapp.templates.edit');
             Route::get('/settings/whatsapp/templates/{key}/preview', [AdminWhatsAppTemplatesController::class, 'preview'])->name('settings.whatsapp.templates.preview');
         });
-        Route::middleware('admin:notifications.manage')->group(function () {
+        Route::middleware('admin:notifications.update')->group(function () {
             Route::put('/settings/mail', [AdminMailSettingsController::class, 'update'])->name('settings.mail.update');
             Route::delete('/settings/mail', [AdminMailSettingsController::class, 'reset'])->name('settings.mail.reset');
-            Route::post('/settings/mail/test', [AdminMailSettingsController::class, 'sendTest'])->name('settings.mail.test');
             Route::put('/settings/mail/templates/{key}', [AdminEmailTemplatesController::class, 'update'])->name('settings.mail.templates.update');
             Route::delete('/settings/mail/templates/{key}', [AdminEmailTemplatesController::class, 'reset'])->name('settings.mail.templates.reset');
-            Route::post('/settings/mail/templates/{key}/test', [AdminEmailTemplatesController::class, 'sendTest'])->name('settings.mail.templates.test');
 
             Route::put('/settings/whatsapp', [AdminWhatsAppController::class, 'update'])->name('settings.whatsapp.update');
             Route::delete('/settings/whatsapp', [AdminWhatsAppController::class, 'reset'])->name('settings.whatsapp.reset');
-            Route::post('/settings/whatsapp/test', [AdminWhatsAppController::class, 'sendTest'])->name('settings.whatsapp.test');
-            Route::post('/settings/whatsapp/messages/{message}/resend', [AdminWhatsAppController::class, 'resend'])->name('settings.whatsapp.messages.resend');
             Route::put('/settings/whatsapp/templates/{key}', [AdminWhatsAppTemplatesController::class, 'update'])->name('settings.whatsapp.templates.update');
             Route::delete('/settings/whatsapp/templates/{key}', [AdminWhatsAppTemplatesController::class, 'reset'])->name('settings.whatsapp.templates.reset');
+        });
+        Route::middleware('admin:notifications.test')->group(function () {
+            Route::post('/settings/mail/test', [AdminMailSettingsController::class, 'sendTest'])->name('settings.mail.test');
+            Route::post('/settings/mail/templates/{key}/test', [AdminEmailTemplatesController::class, 'sendTest'])->name('settings.mail.templates.test');
+            Route::post('/settings/whatsapp/test', [AdminWhatsAppController::class, 'sendTest'])->name('settings.whatsapp.test');
+            Route::post('/settings/whatsapp/messages/{message}/resend', [AdminWhatsAppController::class, 'resend'])->name('settings.whatsapp.messages.resend');
             Route::post('/settings/whatsapp/templates/{key}/test', [AdminWhatsAppTemplatesController::class, 'sendTest'])->name('settings.whatsapp.templates.test');
         });
 
         // صفحات المحتوى (من نحن، السياسات، دليل المقاسات...)
-        Route::middleware('admin:content.view')->group(function () {
+        Route::middleware('admin:pages.view')->group(function () {
             Route::get('/pages', [AdminPageController::class, 'index'])->name('pages.index');
         });
-        Route::middleware('admin:content.manage')->group(function () {
+        Route::middleware('admin:pages.create')->group(function () {
             Route::get('/pages/create', [AdminPageController::class, 'create'])->name('pages.create');
             Route::post('/pages', [AdminPageController::class, 'store'])->name('pages.store');
+        });
+        Route::middleware('admin:pages.edit')->group(function () {
             Route::get('/pages/{page}/edit', [AdminPageController::class, 'edit'])->name('pages.edit');
             Route::put('/pages/{page}', [AdminPageController::class, 'update'])->name('pages.update');
+        });
+        Route::middleware('admin:pages.delete')->group(function () {
             Route::delete('/pages/{page}', [AdminPageController::class, 'destroy'])->name('pages.destroy');
         });
 
         // الأسئلة الشائعة
-        Route::middleware('admin:content.view')->group(function () {
+        Route::middleware('admin:faqs.view')->group(function () {
             Route::get('/faqs', [AdminFaqController::class, 'index'])->name('faqs.index');
         });
-        Route::middleware('admin:content.manage')->group(function () {
+        Route::middleware('admin:faqs.create')->group(function () {
             Route::get('/faqs/create', [AdminFaqController::class, 'create'])->name('faqs.create');
             Route::post('/faqs', [AdminFaqController::class, 'store'])->name('faqs.store');
+        });
+        Route::middleware('admin:faqs.edit')->group(function () {
             Route::get('/faqs/{faq}/edit', [AdminFaqController::class, 'edit'])->name('faqs.edit');
             Route::put('/faqs/{faq}', [AdminFaqController::class, 'update'])->name('faqs.update');
+        });
+        Route::middleware('admin:faqs.delete')->group(function () {
             Route::delete('/faqs/{faq}', [AdminFaqController::class, 'destroy'])->name('faqs.destroy');
         });
 
@@ -312,9 +372,11 @@ Route::middleware('auth')->group(function () {
             Route::get('/messages', [AdminContactMessageController::class, 'index'])->name('messages.index');
             Route::get('/messages/{message}', [AdminContactMessageController::class, 'show'])->name('messages.show');
         });
-        Route::middleware('admin:messages.manage')->group(function () {
+        Route::middleware('admin:messages.read')->group(function () {
             Route::post('/messages/mark-all-read', [AdminContactMessageController::class, 'markAllRead'])->name('messages.markAllRead');
             Route::patch('/messages/{message}/read', [AdminContactMessageController::class, 'markRead'])->name('messages.read');
+        });
+        Route::middleware('admin:messages.delete')->group(function () {
             Route::delete('/messages/{message}', [AdminContactMessageController::class, 'destroy'])->name('messages.destroy');
         });
     });

@@ -3,6 +3,9 @@
 @section('title', 'تحسين محركات البحث | لوحة التحكم')
 
 @section('content')
+    @php
+        $canUpdateSeo = auth()->user()->hasPermission('seo.update');
+    @endphp
     <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
             <h1 class="text-3xl font-extrabold text-gray-900 dark:text-white">تحسين محركات البحث (SEO)</h1>
@@ -15,7 +18,7 @@
                 <i class="fa-solid {{ $setting->allowIndexing() ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i>
                 {{ $setting->allowIndexing() ? 'الفهرسة مسموحة' : 'الفهرسة موقوفة (noindex)' }}
             </span>
-            @if($setting->exists)
+            @if($setting->exists && $canUpdateSeo)
                 <form action="{{ route('admin.settings.seo.reset') }}" method="POST" data-confirm="سيتم حذف إعدادات SEO المخصصة وإعادة القيم الافتراضية. هل أنت متأكد؟">
                     @csrf
                     @method('DELETE')
@@ -40,7 +43,12 @@
                     تُستخدم هذه القيم كافتراضية لصفحات المتجر، ولوسوم Open Graph وTwitter، وكذلك في بيانات المنظمة والمتجر المنظّمة (Schema.org).
                 </p>
 
-                <form action="{{ route('admin.settings.seo.update') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
+                @if(! $canUpdateSeo)
+                    <div class="mb-4 rounded-xl border border-amber-100 bg-amber-50/70 p-4 text-xs font-bold leading-6 text-amber-800 dark:border-amber-900/30 dark:bg-amber-900/10 dark:text-amber-300">
+                        <i class="fa-solid fa-lock ml-1"></i> لا تملك صلاحية تعديل إعدادات تحسين محركات البحث، يمكنك الاطلاع عليها فقط.
+                    </div>
+                @endif
+                <form action="{{ route('admin.settings.seo.update') }}" method="POST" enctype="multipart/form-data" class="space-y-5" @if(! $canUpdateSeo) inert @endif>
                     @csrf
                     @method('PUT')
 
@@ -175,9 +183,11 @@
                         <x-input-error :messages="$errors->get('og_image')" class="mt-2" />
                     </div>
 
-                    <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
-                        <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
-                    </button>
+                    @if($canUpdateSeo)
+                        <button type="submit" class="flex w-full items-center justify-center gap-2 rounded-xl bg-sheinPink py-3 font-bold text-white shadow-lg transition hover:bg-red-600">
+                            <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
+                        </button>
+                    @endif
                 </form>
             </div>
         </div>

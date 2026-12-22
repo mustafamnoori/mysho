@@ -60,7 +60,21 @@ class User extends Authenticatable
 
     public function isStaff(): bool
     {
-        return in_array($this->role, config('permissions.staff_roles', [self::ROLE_ADMIN]), true);
+        $role = (string) $this->role;
+
+        if ($role === '' || in_array($role, ['customer', 'vendor'], true)) {
+            return false;
+        }
+
+        if ($role === self::ROLE_ADMIN) {
+            return true;
+        }
+
+        if (in_array($role, (array) config('permissions.staff_roles', []), true)) {
+            return true;
+        }
+
+        return Role::query()->where('key', $role)->exists();
     }
 
     /**
@@ -96,11 +110,56 @@ class User extends Authenticatable
             return self::allPermissionKeys();
         }
 
-        $defaults = is_array($this->permissions)
+        $source = is_array($this->permissions)
             ? $this->permissions
-            : (array) config("permissions.roles.{$this->role}", []);
+            : Role::permissionsForKey((string) $this->role);
 
-        return array_values(array_diff($defaults, config('permissions.admin_only_permissions', [])));
+        $permissions = self::normalizePermissionList($source);
+
+        return array_values(array_diff($permissions, (array) config('permissions.admin_only_permissions', [])));
+    }
+
+    /**
+     * تطبيع قائمة صلاحيات: توسيع الصلاحيات القديمة، حذف غير المعروف،
+     * وإضافة صلاحية العرض تلقائياً عند منح أي صلاحية أخرى في نفس القسم.
+     *
+     * @param  array<int, mixed>  $raw
+     * @return array<int, string>
+     */
+    public static function normalizePermissionList(array $raw): array
+    {
+        $legacy = (array) config('permissions.legacy_map', []);
+        $all = self::allPermissionKeys();
+        $result = [];
+
+        foreach ($raw as $value) {
+            $value = (string) $value;
+
+            if (isset($legacy[$value])) {
+                foreach ($legacy[$value] as $expanded) {
+                    $result[] = (string) $expanded;
+                }
+            } elseif (in_array($value, $all, true)) {
+                $result[] = $value;
+            }
+        }
+
+        $result = array_values(array_unique($result));
+        $prefixes = [];
+
+        foreach ($result as $permission) {
+            $prefixes[explode('.', $permission, 2)[0]] = true;
+        }
+
+        foreach (array_keys($prefixes) as $prefix) {
+            $view = $prefix . '.view';
+
+            if (in_array($view, $all, true) && ! in_array($view, $result, true)) {
+                $result[] = $view;
+            }
+        }
+
+        return array_values(array_unique($result));
     }
 
     public function hasPermission(string $permission): bool
@@ -113,24 +172,17 @@ class User extends Authenticatable
             return true;
         }
 
-        if (in_array($permission, config('permissions.admin_only_permissions', []), true)) {
+        if (in_array($permission, (array) config('permissions.admin_only_permissions', []), true)) {
             return false;
         }
 
-        $permissions = $this->effectivePermissions();
+        $legacy = (array) config('permissions.legacy_map', []);
 
-        if (in_array($permission, $permissions, true)) {
-            return true;
+        if (isset($legacy[$permission])) {
+            return $this->hasAnyPermission($legacy[$permission]);
         }
 
-        // صلاحية الإدارة تتضمن تلقائياً صلاحية العرض المقابلة لها.
-        if (str_ends_with($permission, '.view')) {
-            $manage = substr($permission, 0, -strlen('.view')) . '.manage';
-
-            return in_array($manage, $permissions, true);
-        }
-
-        return false;
+        return in_array($permission, $this->effectivePermissions(), true);
     }
 
     /**
@@ -154,7 +206,21 @@ class User extends Authenticatable
 
     public function getRoleLabelAttribute(): string
     {
-        return (string) (config("permissions.role_labels.{$this->role}") ?? $this->role ?? 'عميل');
+        if ($this->role) {
+            $stored = Role::query()->where('key', $this->role)->value('label');
+
+            if ($stored) {
+                return (string) $stored;
+            }
+        }
+
+        $label = config("permissions.role_labels.{$this->role}");
+
+        if ($label !== null) {
+            return (string) $label;
+        }
+
+        return (string) ($this->role ?: 'عميل');
     }
 
     protected static function booted(): void

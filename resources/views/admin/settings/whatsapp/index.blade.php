@@ -8,6 +8,8 @@
     $adminPhoneFormatted = \App\Services\WhatsApp\PhoneNormalizer::format($setting->admin_phone, $setting->country_code);
     $definitions = \App\Models\WhatsAppTemplate::definitions();
     $providerLabels = ['cloud' => 'Meta Cloud API', 'ultramsg' => 'UltraMsg', 'log' => 'تسجيل فقط'];
+    $canUpdateNotifications = auth()->user()->hasPermission('notifications.update');
+    $canTestNotifications = auth()->user()->hasPermission('notifications.test');
 @endphp
 
 @section('content')
@@ -55,8 +57,14 @@
         </div>
 
         {{-- الإعدادات --}}
+        @if(! $canUpdateNotifications)
+            <div class="rounded-2xl border border-amber-100 bg-amber-50/70 p-4 text-sm font-bold leading-6 text-amber-800 dark:border-amber-900/30 dark:bg-amber-900/10 dark:text-amber-300">
+                <i class="fa-solid fa-lock ml-1"></i> لا تملك صلاحية تعديل إعدادات الإشعارات، يمكنك الاطلاع عليها فقط.
+            </div>
+        @endif
         <form action="{{ route('admin.settings.whatsapp.update') }}" method="POST"
-              class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+              class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+              @if(! $canUpdateNotifications) inert @endif>
             @csrf
             @method('PUT')
 
@@ -227,6 +235,7 @@
                 </div>
             </div>
 
+            @if($canUpdateNotifications)
             <div class="mt-6 flex flex-wrap items-center gap-3">
                 <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-sheinPink px-6 py-3 font-bold text-white shadow-md transition hover:bg-red-600">
                     <i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات
@@ -239,15 +248,19 @@
                     </button>
                 @endif
             </div>
+            @endif
         </form>
 
-        <form id="whatsapp-settings-reset" action="{{ route('admin.settings.whatsapp.reset') }}" method="POST" class="hidden"
-              data-confirm="سيتم حذف إعدادات واتساب والعودة إلى وضع التسجيل فقط. متابعة؟">
-            @csrf
-            @method('DELETE')
-        </form>
+        @if($canUpdateNotifications)
+            <form id="whatsapp-settings-reset" action="{{ route('admin.settings.whatsapp.reset') }}" method="POST" class="hidden"
+                  data-confirm="سيتم حذف إعدادات واتساب والعودة إلى وضع التسجيل فقط. متابعة؟">
+                @csrf
+                @method('DELETE')
+            </form>
+        @endif
 
         {{-- رسالة تجريبية --}}
+        @if($canTestNotifications)
         <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <h2 class="mb-1 text-lg font-bold text-gray-900 dark:text-white">إرسال رسالة تجريبية</h2>
             <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
@@ -265,6 +278,7 @@
             </form>
             <x-input-error :messages="$errors->get('phone')" class="mt-2" />
         </div>
+        @endif
 
         {{-- القوالب --}}
         <div class="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
@@ -423,7 +437,7 @@
                                         </span>
                                     </td>
                                     <td class="p-3">
-                                        @if ($message->status === 'failed' && isset($definitions[$message->template_key]))
+                                        @if ($message->status === 'failed' && isset($definitions[$message->template_key]) && $canTestNotifications)
                                             <form action="{{ route('admin.settings.whatsapp.messages.resend', $message) }}" method="POST">
                                                 @csrf
                                                 <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-[11px] font-bold text-gray-600 transition hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300">
