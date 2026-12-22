@@ -26,7 +26,7 @@
 
     <div class="relative">
         <a href="{{ route('products.show', $product->id) }}"
-           class="relative block aspect-[3/4] overflow-hidden rounded-t-2xl bg-gray-100 dark:bg-gray-800"
+           class="relative block aspect-square overflow-hidden rounded-t-2xl bg-gray-100 dark:bg-gray-800"
            aria-label="{{ $product->name }}">
             @if (count($images) > 0)
                 @if ($gallery && count($images) > 1)
@@ -50,7 +50,7 @@
             @endif
 
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"></div>
-            <span class="pointer-events-none absolute inset-x-3 bottom-3 hidden translate-y-2 items-center justify-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-extrabold text-gray-900 opacity-0 shadow-lg backdrop-blur transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 sm:flex">
+            <span class="pointer-events-none absolute inset-x-3 {{ $product->flash_sale_active && ! $soldOut ? 'bottom-9' : 'bottom-3' }} hidden translate-y-2 items-center justify-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-extrabold text-gray-900 opacity-0 shadow-lg backdrop-blur transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 sm:flex">
                 <i class="fa-solid fa-eye text-sheinPink"></i> عرض التفاصيل
             </span>
 
@@ -70,6 +70,15 @@
                 <span class="absolute inset-x-0 bottom-0 z-20 bg-gray-900/80 py-2 text-center text-xs font-extrabold text-white backdrop-blur-sm">
                     نفدت الكمية
                 </span>
+            @endif
+
+            @if ($product->flash_sale_active && ! $soldOut)
+                <div data-flash-only class="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 bg-gray-950/80 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
+                    <span class="flex items-center gap-1 text-sheinPink"><i class="fa-solid fa-bolt"></i> عرض محدود</span>
+                    <span data-flash-countdown data-flash-product-id="{{ $product->id }}" data-flash-ends-at="{{ $product->flashSaleEndsAtIso() }}">
+                        <i class="fa-regular fa-clock"></i> <span data-flash-timer>—</span>
+                    </span>
+                </div>
             @endif
         </a>
 
@@ -99,39 +108,31 @@
         @endif
     </div>
 
-    <div class="flex flex-1 flex-col p-3">
-        @if ($category)
-            <span class="mb-1 truncate text-[11px] font-bold text-gray-400 dark:text-gray-500">{{ $category->name }}</span>
+    <div class="flex flex-1 flex-col px-2.5 pb-2 pt-1.5">
+        @if ($category || $product->rating_count > 0)
+            <div class="mb-0.5 flex items-center justify-between gap-1">
+                @if ($category)
+                    <span class="truncate text-[10px] font-bold leading-4 text-gray-400 dark:text-gray-500">{{ $category->name }}</span>
+                @endif
+                @if ($product->rating_count > 0)
+                    <x-star-rating :rating="$product->average_rating" :count="$product->rating_count" size="text-[9px]" class="shrink-0" />
+                @endif
+            </div>
         @endif
 
         <a href="{{ route('products.show', $product->id) }}" class="block">
-            <h3 class="product-card-title text-sm font-bold leading-6 text-gray-800 transition group-hover:text-sheinPink dark:text-gray-100">
+            <h3 class="product-card-title text-[13px] font-bold leading-5 text-gray-800 transition group-hover:text-sheinPink dark:text-gray-100" title="{{ $product->name }}">
                 {{ $product->name }}
             </h3>
         </a>
 
-        <div class="mt-1 min-h-[18px]">
-            @if ($product->rating_count > 0)
-                <x-star-rating :rating="$product->average_rating" :count="$product->rating_count" class="mt-1" />
-            @endif
-        </div>
-
-        @if ($product->flash_sale_active)
-            <div data-flash-only class="mt-2 flex items-center justify-between gap-2 rounded-lg bg-sheinPink/10 px-2 py-1 text-[11px] font-bold text-sheinPink dark:bg-sheinPink/15">
-                <span class="flex items-center gap-1"><i class="fa-solid fa-bolt"></i> عرض محدود</span>
-                <span data-flash-countdown data-flash-product-id="{{ $product->id }}" data-flash-ends-at="{{ $product->flashSaleEndsAtIso() }}">
-                    <i class="fa-regular fa-clock"></i> <span data-flash-timer>—</span>
-                </span>
-            </div>
-        @endif
-
-        <div class="mt-auto flex items-end justify-between gap-2 pt-2">
+        <div class="mt-auto flex items-center justify-between gap-1.5 pt-1.5">
             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 whitespace-nowrap">
                 @if ($product->on_sale)
-                    <span data-flash-current-price class="text-sm font-extrabold text-sheinPink sm:text-base">{{ number_format($product->final_price, 0) }} د.ع</span>
-                    <span data-flash-old-price class="text-[11px] font-semibold text-gray-400 line-through sm:text-xs">{{ number_format($product->price, 0) }} د.ع</span>
+                    <span data-flash-current-price class="text-sm font-extrabold text-sheinPink">{{ number_format($product->final_price, 0) }} د.ع</span>
+                    <span data-flash-old-price class="text-[10px] font-semibold text-gray-400 line-through">{{ number_format($product->price, 0) }} د.ع</span>
                 @else
-                    <span data-flash-current-price class="text-sm font-extrabold text-gray-900 dark:text-white sm:text-base">{{ number_format($product->price, 0) }} د.ع</span>
+                    <span data-flash-current-price class="text-sm font-extrabold text-gray-900 dark:text-white">{{ number_format($product->price, 0) }} د.ع</span>
                 @endif
             </div>
 
