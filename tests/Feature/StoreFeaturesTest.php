@@ -331,7 +331,7 @@ test('the product page lists variants with their own stock', function () {
         ->assertSee('نفد');
 });
 
-test('home product cards expose icon-only add to cart and buy now actions', function () {
+test('home product cards show an icon add to cart action and a labeled buy now action', function () {
     $product = featureProduct(['name' => 'منتج سريع الشراء']);
 
     $this->get(route('products.index'))
@@ -341,18 +341,21 @@ test('home product cards expose icon-only add to cart and buy now actions', func
         ->assertSee('action="' . route('cart.add', $product->id) . '"', false)
         ->assertSee('action="' . route('cart.buy', $product->id) . '"', false)
         ->assertSee('title="إضافة إلى السلة"', false)
-        ->assertSee('title="شراء مباشر"', false);
+        ->assertSee('title="اشتري الآن"', false)
+        ->assertSee('اشتري الآن')
+        ->assertSee('bg-amber-400', false);
 });
 
-test('the product details page shows add to cart and buy now buttons with labels and icons', function () {
+test('the product details page shows add to cart and buy now labels with icons', function () {
     $product = featureProduct(['name' => 'منتج بتفاصيل كاملة']);
 
     $this->get(route('products.show', $product))
         ->assertOk()
         ->assertSee('id="product-purchase"', false)
         ->assertSee('إضافة إلى السلة')
-        ->assertSee('شراء مباشر')
+        ->assertSee('اشتري الآن')
         ->assertSee('formaction="' . route('cart.buy', $product->id) . '"', false)
+        ->assertSee('bg-amber-400', false)
         ->assertSee('fa-cart-plus', false)
         ->assertSee('fa-bolt', false);
 });

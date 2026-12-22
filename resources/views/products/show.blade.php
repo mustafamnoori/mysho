@@ -181,10 +181,10 @@
                             </button>
                             <button type="submit"
                                     formaction="{{ route('cart.buy', $product->id) }}"
-                                    class="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gray-900 px-7 py-4 text-base font-bold text-white shadow-lg shadow-gray-900/20 transition hover:bg-sheinPink sm:w-auto dark:bg-white dark:text-gray-900 dark:hover:bg-sheinPink dark:hover:text-white {{ $product->available_stock == 0 ? 'cursor-not-allowed opacity-50' : '' }}"
+                                    class="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-amber-400 px-7 py-4 text-base font-bold text-gray-900 shadow-lg shadow-amber-500/30 transition hover:bg-amber-500 sm:w-auto {{ $product->available_stock == 0 ? 'cursor-not-allowed opacity-50' : '' }}"
                                     {{ $product->available_stock == 0 ? 'disabled' : '' }}>
                                 <i class="fa-solid fa-bolt"></i>
-                                شراء مباشر
+                                اشتري الآن
                             </button>
                         </div>
                     </form>

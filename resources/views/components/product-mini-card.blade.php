@@ -126,7 +126,7 @@
             </h3>
         </a>
 
-        <div class="mt-auto flex items-center justify-between gap-1.5 pt-1.5">
+        <div class="mt-auto pt-1.5">
             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 whitespace-nowrap">
                 @if ($product->on_sale)
                     <span data-flash-current-price class="text-sm font-extrabold text-sheinPink">{{ number_format($product->final_price, 0) }} د.ع</span>
@@ -136,44 +136,47 @@
                 @endif
             </div>
 
-            <div class="flex shrink-0 items-center gap-1">
+            <div class="mt-1.5 flex items-center gap-1">
                 @if ($soldOut)
                     <button type="button" disabled data-card-add-to-cart
-                            class="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-full border border-gray-200 bg-gray-100 text-gray-400 opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-500"
+                            class="flex h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-gray-200 bg-gray-100 text-gray-400 opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-500"
                             title="نفدت الكمية" aria-label="نفدت الكمية">
-                        <i class="fa-solid fa-cart-plus text-[11px]"></i>
+                        <i class="fa-solid fa-cart-plus text-sm"></i>
                     </button>
                     <button type="button" disabled data-card-buy-now
-                            class="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-full bg-gray-300 text-gray-500 opacity-60 dark:bg-gray-700 dark:text-gray-400"
+                            class="flex h-8 flex-1 cursor-not-allowed items-center justify-center gap-1 whitespace-nowrap rounded-full bg-gray-300 px-2 text-[11px] font-extrabold text-gray-500 opacity-60 dark:bg-gray-700 dark:text-gray-400"
                             title="نفدت الكمية" aria-label="نفدت الكمية">
-                        <i class="fa-solid fa-bolt text-[11px]"></i>
+                        <i class="fa-solid fa-bolt text-sm"></i>
+                        اشتري الآن
                     </button>
                 @elseif ($requiresVariant)
                     <a href="{{ $productUrl }}#product-purchase" data-card-add-to-cart
-                       class="flex h-8 w-8 items-center justify-center rounded-full border border-pink-100 bg-pink-50 text-sheinPink transition hover:scale-105 hover:bg-sheinPink hover:text-white dark:border-pink-900/40 dark:bg-pink-900/20"
+                       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-pink-100 bg-pink-50 text-sheinPink transition hover:scale-105 hover:bg-sheinPink hover:text-white dark:border-pink-900/40 dark:bg-pink-900/20"
                        title="إضافة إلى السلة" aria-label="إضافة إلى السلة">
-                        <i class="fa-solid fa-cart-plus text-[11px]"></i>
+                        <i class="fa-solid fa-cart-plus text-sm"></i>
                     </a>
                     <a href="{{ $productUrl }}#product-purchase" data-card-buy-now
-                       class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition hover:scale-105 hover:bg-sheinPink dark:bg-white dark:text-gray-900 dark:hover:bg-sheinPink dark:hover:text-white"
-                       title="شراء مباشر" aria-label="شراء مباشر">
-                        <i class="fa-solid fa-bolt text-[11px]"></i>
+                       class="flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-amber-400 px-2 text-[11px] font-extrabold text-gray-900 shadow-sm shadow-amber-500/30 transition hover:scale-[1.02] hover:bg-amber-500"
+                       title="اشتري الآن" aria-label="اشتري الآن">
+                        <i class="fa-solid fa-bolt text-sm"></i>
+                        اشتري الآن
                     </a>
                 @else
-                    <form action="{{ route('cart.add', $product->id) }}" method="POST">
+                    <form action="{{ route('cart.add', $product->id) }}" method="POST" class="shrink-0">
                         @csrf
                         <button type="submit" data-card-add-to-cart
                                 class="flex h-8 w-8 items-center justify-center rounded-full border border-pink-100 bg-pink-50 text-sheinPink transition hover:scale-105 hover:bg-sheinPink hover:text-white dark:border-pink-900/40 dark:bg-pink-900/20"
                                 title="إضافة إلى السلة" aria-label="إضافة إلى السلة">
-                            <i class="fa-solid fa-cart-plus text-[11px]"></i>
+                            <i class="fa-solid fa-cart-plus text-sm"></i>
                         </button>
                     </form>
-                    <form action="{{ route('cart.buy', $product->id) }}" method="POST">
+                    <form action="{{ route('cart.buy', $product->id) }}" method="POST" class="min-w-0 flex-1">
                         @csrf
                         <button type="submit" data-card-buy-now
-                                class="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition hover:scale-105 hover:bg-sheinPink dark:bg-white dark:text-gray-900 dark:hover:bg-sheinPink dark:hover:text-white"
-                                title="شراء مباشر" aria-label="شراء مباشر">
-                            <i class="fa-solid fa-bolt text-[11px]"></i>
+                                class="flex h-8 w-full items-center justify-center gap-1 whitespace-nowrap rounded-full bg-amber-400 px-2 text-[11px] font-extrabold text-gray-900 shadow-sm shadow-amber-500/30 transition hover:scale-[1.02] hover:bg-amber-500"
+                                title="اشتري الآن" aria-label="اشتري الآن">
+                            <i class="fa-solid fa-bolt text-sm"></i>
+                            اشتري الآن
                         </button>
                     </form>
                 @endif
