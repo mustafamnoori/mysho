@@ -126,10 +126,9 @@ class ProductController extends Controller
             $query->orderByDesc('id');
         }
 
-        $isHome = ! $request->hasAny(['search', 'category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers', 'on_sale', 'sort']);
+        $isHome = ! $request->hasAny(['search', 'category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers', 'on_sale', 'sort', 'browse']);
 
         $featuredProducts = collect();
-        $bestSellers = collect();
         $flashSaleProducts = collect();
 
         if ($isHome) {
@@ -148,15 +147,6 @@ class ProductController extends Controller
                 ->withAvg('reviews as reviews_avg_rating', 'rating')
                 ->where('is_featured', true)
                 ->latest()
-                ->take(8)
-                ->get();
-
-            $bestSellers = Product::query()
-                ->with('category')
-                ->withCount(['orderItems as sold_count', 'reviews as reviews_count'])
-                ->withAvg('reviews as reviews_avg_rating', 'rating')
-                ->has('orderItems')
-                ->orderByDesc('sold_count')
                 ->take(8)
                 ->get();
         }
@@ -193,7 +183,6 @@ class ProductController extends Controller
             'currentCategory',
             'flashSaleProducts',
             'featuredProducts',
-            'bestSellers',
             'sizes',
             'colors',
             'isHome',

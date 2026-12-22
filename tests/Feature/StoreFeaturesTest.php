@@ -203,7 +203,7 @@ test('filtering a parent category includes products of all descendants', functio
         ->assertDontSee('منتج آخر بلا تصنيف');
 });
 
-test('the home page shows featured and best-selling sections', function () {
+test('the home page shows featured products while best sellers and the trending grid appear only when requested', function () {
     $featured = featureProduct(['name' => 'منتج مميز جداً', 'is_featured' => true]);
     $bestSeller = featureProduct(['name' => 'منتج يباع كثيراً']);
     $order = Order::create([
@@ -223,8 +223,23 @@ test('the home page shows featured and best-selling sections', function () {
         ->assertOk()
         ->assertSee('منتجات مميزة')
         ->assertSee($featured->name)
+        ->assertDontSee('id="best-sellers"', false)
+        ->assertDontSee('المنتجات الرائجة')
+        ->assertDontSee('data-product-gallery', false)
+        ->assertDontSee('data-filter-form', false);
+
+    $this->get(route('products.index', ['best_sellers' => 1]))
+        ->assertOk()
         ->assertSee('الأكثر مبيعاً')
-        ->assertSee($bestSeller->name);
+        ->assertSee($bestSeller->name)
+        ->assertSee('data-filter-form', false);
+
+    $this->get(route('products.index', ['browse' => 1]))
+        ->assertOk()
+        ->assertSee('المنتجات الرائجة')
+        ->assertSee($featured->name)
+        ->assertSee($bestSeller->name)
+        ->assertSee('data-filter-form', false);
 });
 
 test('the featured filter returns only featured products', function () {

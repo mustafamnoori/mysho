@@ -21,7 +21,8 @@
     $headerContact = $storeContact ?? null;
     $headerPhone = trim((string) ($headerContact?->contact_phone ?? ''));
     $isProductsIndex = request()->routeIs('products.index');
-    $isProductsHome = $isProductsIndex && ! request()->hasAny(['search', 'category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers', 'on_sale', 'sort']);
+    $isProductsHome = $isProductsIndex && ! request()->hasAny(['search', 'category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers', 'on_sale', 'sort', 'browse']);
+    $browseProductsUrl = route('products.index', ['browse' => 1]) . '#products-grid';
     $navLinkBase = 'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-bold transition';
     $navLinkIdle = 'text-gray-600 hover:bg-gray-50 hover:text-sheinPink dark:text-gray-300 dark:hover:bg-gray-800';
     $navLinkActive = 'bg-pink-50 text-sheinPink dark:bg-pink-900/20';
@@ -201,7 +202,7 @@
                                 <p class="text-sm text-gray-500">لا توجد أقسام متاحة حالياً.</p>
                             @endif
                             <div class="mt-4 flex items-center justify-between border-t border-gray-100 pt-3 text-xs font-bold dark:border-gray-700">
-                                <a href="{{ route('products.index') }}#products-grid" class="text-sheinPink hover:underline">عرض جميع المنتجات <i class="fa-solid fa-arrow-left-long ml-1"></i></a>
+                                <a href="{{ $browseProductsUrl }}" class="text-sheinPink hover:underline">عرض جميع المنتجات <i class="fa-solid fa-arrow-left-long ml-1"></i></a>
                                 <button type="button" data-store-sidebar-open class="text-gray-500 transition hover:text-sheinPink dark:text-gray-400">تصفح القائمة الجانبية</button>
                             </div>
                         </div>
@@ -222,6 +223,10 @@
                     <a href="{{ route('products.index', ['best_sellers' => 1]) }}#products-grid"
                        class="{{ $navLinkBase }} {{ $isProductsIndex && request('best_sellers') ? $navLinkActive : $navLinkIdle }}">
                         <i class="fa-solid fa-trophy text-xs"></i> الأكثر مبيعاً
+                    </a>
+                    <a href="{{ route('products.index', ['browse' => 1]) }}#products-grid"
+                       class="{{ $navLinkBase }} {{ $isProductsIndex && request('browse') && ! request('category') ? $navLinkActive : $navLinkIdle }}">
+                        <i class="fa-solid fa-arrow-trend-up text-xs"></i> الرائجة
                     </a>
                     <a href="{{ route('products.index', ['sort' => 'latest']) }}#products-grid"
                        class="{{ $navLinkBase }} {{ $isProductsIndex && request('sort') === 'latest' ? $navLinkActive : $navLinkIdle }}">
@@ -271,8 +276,8 @@
                 </div>
                 <ul class="space-y-1.5">
                     <li>
-                        <a href="{{ route('products.index') }}"
-                           class="flex items-center gap-2 rounded-xl px-4 py-2.5 font-bold transition {{ ! request('category') ? 'bg-pink-50 text-sheinPink dark:bg-pink-900/20' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                        <a href="{{ $browseProductsUrl }}"
+                           class="flex items-center gap-2 rounded-xl px-4 py-2.5 font-bold transition {{ request('browse') && ! request('category') ? 'bg-pink-50 text-sheinPink dark:bg-pink-900/20' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700' }}">
                             <i class="fa-solid fa-border-all text-xs"></i> كل المنتجات
                         </a>
                     </li>
@@ -453,7 +458,7 @@
                 <div>
                     <h3 class="text-sm font-extrabold text-gray-900 dark:text-white">روابط مهمة</h3>
                     <ul class="mt-4 space-y-2.5 text-sm text-gray-500 dark:text-gray-400">
-                        <li><a href="{{ route('products.index') }}" class="transition hover:text-sheinPink">كل المنتجات</a></li>
+                        <li><a href="{{ $browseProductsUrl }}" class="transition hover:text-sheinPink">كل المنتجات</a></li>
                         <li><a href="{{ route('products.index', ['on_sale' => 1]) }}#products-grid" class="transition hover:text-sheinPink">العروض والتخفيضات</a></li>
                         <li><a href="{{ route('products.index', ['featured' => 1]) }}#products-grid" class="transition hover:text-sheinPink">منتجات مميزة</a></li>
                         <li><a href="{{ route('products.index', ['best_sellers' => 1]) }}#products-grid" class="transition hover:text-sheinPink">الأكثر مبيعاً</a></li>
@@ -521,7 +526,7 @@
     <div class="h-16 md:hidden" aria-hidden="true"></div>
     <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 backdrop-blur-xl dark:border-gray-700 dark:bg-gray-900/95 md:hidden" aria-label="تنقل سريع">
         <div class="grid grid-cols-5">
-            <a href="{{ route('products.index') }}" class="flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold {{ $isProductsIndex ? 'text-sheinPink' : 'text-gray-500 dark:text-gray-400' }}">
+            <a href="{{ route('products.index') }}" class="flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold {{ $isProductsHome ? 'text-sheinPink' : 'text-gray-500 dark:text-gray-400' }}">
                 <i class="fa-solid fa-house text-base"></i> الرئيسية
             </a>
             <button type="button" data-store-sidebar-open class="flex flex-col items-center gap-1 py-2.5 text-[10px] font-bold text-gray-500 dark:text-gray-400">

@@ -8,8 +8,15 @@
         $filterParams = ['category', 'min_price', 'max_price', 'size', 'color', 'featured', 'best_sellers', 'on_sale'];
         $hasActiveFilters = request()->hasAny($filterParams);
         $activeFilterCount = collect($filterParams)->filter(fn ($key) => request()->filled($key))->count();
-        $withoutParams = function (array $keys) {
-            return route('products.index', array_filter(request()->except(array_merge($keys, ['page'])))) . '#products-grid';
+        $browseUrl = route('products.index', ['browse' => 1]) . '#products-grid';
+        $withoutParams = function (array $keys) use ($browseUrl) {
+            $params = array_filter(request()->except(array_merge($keys, ['page'])));
+
+            if (count(array_diff_key($params, ['browse' => true])) === 0) {
+                return $browseUrl;
+            }
+
+            return route('products.index', $params) . '#products-grid';
         };
 
         $activeChips = [];
@@ -89,7 +96,7 @@
                                                 اكتشف أحدث التشكيلات والعروض المميزة بأسعار تناسبك، مع توصيل سريع إلى باب منزلك.
                                             </p>
                                             @if ($banner->button_text && $banner->link_url)
-                                                <a href="{{ $banner->link_url }}"
+                                                <a href="{{ $banner->link_url === '#products-grid' ? $browseUrl : $banner->link_url }}"
                                                    class="mt-7 inline-flex items-center gap-2 rounded-2xl bg-sheinPink px-7 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-red-500/30 transition hover:-translate-y-0.5 hover:bg-red-600 sm:text-base">
                                                     {{ $banner->button_text }} <i class="fa-solid fa-arrow-left-long"></i>
                                                 </a>
@@ -131,7 +138,7 @@
                             تصفّح أحدث المنتجات والعروض المميزة بأسعار مناسبة وتوصيل سريع لجميع المحافظات.
                         </p>
                         <div class="mt-7 flex flex-wrap gap-3">
-                            <a href="#products-grid" class="inline-flex items-center gap-2 rounded-2xl bg-sheinPink px-7 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-red-500/30 transition hover:-translate-y-0.5 hover:bg-red-600">
+                            <a href="{{ $browseUrl }}" class="inline-flex items-center gap-2 rounded-2xl bg-sheinPink px-7 py-3.5 text-sm font-extrabold text-white shadow-xl shadow-red-500/30 transition hover:-translate-y-0.5 hover:bg-red-600">
                                 تسوّق الآن <i class="fa-solid fa-arrow-left-long"></i>
                             </a>
                             <a href="{{ route('products.index', ['on_sale' => 1]) }}#products-grid" class="inline-flex items-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-7 py-3.5 text-sm font-extrabold text-white backdrop-blur transition hover:bg-white/20">
@@ -170,7 +177,7 @@
                         <h2 class="text-xl font-black text-gray-900 dark:text-white sm:text-2xl">تسوّق حسب القسم</h2>
                         <p class="mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400">اختر القسم المفضل لديك وابدأ التسوق بسهولة.</p>
                     </div>
-                    <a href="{{ route('products.index') }}#products-grid" class="hidden items-center gap-1.5 text-sm font-extrabold text-sheinPink hover:underline sm:inline-flex">
+                    <a href="{{ $browseUrl }}" class="hidden items-center gap-1.5 text-sm font-extrabold text-sheinPink hover:underline sm:inline-flex">
                         كل المنتجات <i class="fa-solid fa-arrow-left-long text-xs"></i>
                     </a>
                 </div>
@@ -247,26 +254,6 @@
             </section>
         @endif
 
-        {{-- الأكثر مبيعاً --}}
-        @if ($bestSellers->isNotEmpty())
-            <section id="best-sellers" class="container mx-auto px-4 pt-10">
-                <div class="mb-5 flex items-end justify-between gap-3">
-                    <div>
-                        <h2 class="text-xl font-black text-gray-900 dark:text-white sm:text-2xl">الأكثر مبيعاً</h2>
-                        <p class="mt-1 text-sm font-semibold text-gray-500 dark:text-gray-400">المنتجات التي اختارها عملاؤنا أكثر من غيرها.</p>
-                    </div>
-                    <a href="{{ route('products.index', ['best_sellers' => 1]) }}#products-grid" class="inline-flex shrink-0 items-center gap-1.5 text-sm font-extrabold text-sheinPink hover:underline">
-                        عرض الكل <i class="fa-solid fa-arrow-left-long text-xs"></i>
-                    </a>
-                </div>
-                <div class="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5">
-                    @foreach ($bestSellers as $bestSeller)
-                        <x-product-mini-card :product="$bestSeller" :wishlist-ids="$userWishlist" badge="الأكثر مبيعاً" />
-                    @endforeach
-                </div>
-            </section>
-        @endif
-
         {{-- خدمات ومزايا المتجر --}}
         <section class="container mx-auto px-4 pt-10">
             <div class="grid gap-4 md:grid-cols-3">
@@ -293,6 +280,20 @@
                 </a>
             </div>
         </section>
+
+        {{-- دعوة لتصفح كامل التشكيلة --}}
+        <section class="container mx-auto px-4 pb-4 pt-10">
+            <div class="relative flex flex-col items-start justify-between gap-5 overflow-hidden rounded-3xl bg-gradient-to-l from-gray-950 via-gray-900 to-rose-950 px-6 py-8 text-white shadow-xl sm:flex-row sm:items-center sm:px-10">
+                <div class="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-sheinPink/25 blur-3xl"></div>
+                <div class="relative z-10">
+                    <h2 class="text-xl font-black sm:text-2xl">اكتشف تشكيلة المتجر كاملة</h2>
+                    <p class="mt-1.5 text-sm font-semibold text-white/75">تصفّح جميع المنتجات مع خيارات الفلترة والترتيب حسب ما يناسبك.</p>
+                </div>
+                <a href="{{ $browseUrl }}" class="relative z-10 inline-flex shrink-0 items-center gap-2 rounded-2xl bg-sheinPink px-6 py-3 text-sm font-extrabold text-white shadow-lg shadow-red-500/25 transition hover:-translate-y-0.5 hover:bg-red-600">
+                    تصفّح كل المنتجات <i class="fa-solid fa-arrow-left-long"></i>
+                </a>
+            </div>
+        </section>
     @else
         {{-- مسار التنقل لصفحات التصفية والبحث --}}
         <div class="border-b border-gray-100 bg-gray-50/60 dark:border-gray-800 dark:bg-gray-900/40">
@@ -304,7 +305,8 @@
         </div>
     @endif
 
-    {{-- 2. شبكة المنتجات مع الفلاتر --}}
+    {{-- 2. شبكة المنتجات مع الفلاتر (تظهر فقط عند التصفح أو التصفية) --}}
+    @if (! $isHome)
     <section id="products-grid" class="container mx-auto px-4 py-8 lg:py-10">
         <form id="products-filter-form" method="GET" action="{{ route('products.index') }}#products-grid" data-filter-form class="hidden">
             @if (request('search'))
@@ -355,7 +357,7 @@
                         {{ $chip['label'] }} <i class="fa-solid fa-xmark text-[10px]"></i>
                     </a>
                 @endforeach
-                <a href="{{ route('products.index') }}#products-grid" class="text-xs font-extrabold text-gray-500 underline-offset-4 hover:text-sheinPink hover:underline dark:text-gray-400">
+                <a href="{{ $browseUrl }}" class="text-xs font-extrabold text-gray-500 underline-offset-4 hover:text-sheinPink hover:underline dark:text-gray-400">
                     مسح الكل
                 </a>
             </div>
@@ -431,7 +433,7 @@
                                 <i class="fa-solid fa-filter"></i> تطبيق الفلاتر
                             </button>
                             @if ($hasActiveFilters || request('search'))
-                                <a href="{{ route('products.index') }}#products-grid"
+                                <a href="{{ $browseUrl }}"
                                    class="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-2.5 text-xs font-extrabold text-gray-600 transition hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300">
                                     <i class="fa-solid fa-rotate-left"></i> إعادة تعيين الفلاتر
                                 </a>
@@ -506,7 +508,7 @@
                             {{ request('search') || $hasActiveFilters ? 'جرّب تغيير كلمات البحث أو إزالة بعض الفلاتر.' : 'لا توجد منتجات معروضة حالياً، عد لاحقاً.' }}
                         </p>
                         @if (request('search') || $hasActiveFilters)
-                            <a href="{{ route('products.index') }}#products-grid"
+                            <a href="{{ $browseUrl }}"
                                class="mt-5 inline-flex items-center gap-2 rounded-xl bg-sheinPink px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-red-600">
                                 <i class="fa-solid fa-rotate-left"></i> عرض كل المنتجات
                             </a>
@@ -528,4 +530,5 @@
     </section>
 
     <div data-filters-backdrop hidden class="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm lg:hidden"></div>
+    @endif
 @endsection
